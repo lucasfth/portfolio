@@ -13,19 +13,26 @@
     "test:radar:publisher": "NODE_OPTIONS=--conditions=react-server tsx --test lib/radar/publisher.test.mjs",
     "test:bitcoin": "node --test tests/bitcoin.test.mjs",
     "test:sitemap": "node --test tests/sitemap.test.mjs",
-    "test:game": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/game/*.test.mjs",
+    "test:game": "NODE_OPTIONS='--conditions=react-server,node --experimental-specifier-resolution=node' node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import tsx --test lib/game/*.test.mjs",
+    "test:turnstile": "NODE_OPTIONS='--conditions=react-server,node --experimental-specifier-resolution=node' node --conditions=react-server --import tsx --test lib/game/human.test.mjs lib/game/runToken.test.mjs lib/game/scores-route.integration.test.mjs",
     "test:game:db": ": \"${DATABASE_URL:?Set DATABASE_URL to an isolated test database}\" && psql -X -v ON_ERROR_STOP=1 -d \"$DATABASE_URL\" -f supabase/tests/game.sql && node supabase/tests/concurrency.mjs",
     "test:game:store": "node --env-file=.env.local --test supabase/tests/leaderboard.test.mjs",
     "db:types": "node scripts/supabase-types.mjs",
     "typecheck": "tsc --noEmit",
     "generate-rss": "node scripts/generateRSS.js",
-    "predeploy": "npm run build"
+    "predeploy": "npm run build",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
+    "@cf-wasm/og": "0.5.0",
     "@scure/base": "2.4.0",
     "@scure/bip32": "2.4.0",
     "@supabase/supabase-js": "^2.118.0",
     "@vercel/og": "^1.0.3",
+    "@vinext/cloudflare": "^1.5.0",
     "ascii-reveal": "github:quanhoangindex/ascii-reveal",
     "botid": "^1.5.13",
     "clsx": "^2.1.1",
@@ -42,26 +49,34 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
+    "react-server-dom-webpack": "^19.3.1",
     "react-syntax-highlighter": "^16.1.2",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.7.0"
+    "tailwind-merge": "^3.7.0",
+    "vinext": "^1.4.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-rc.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^26.6.6",
     "@types/qrcode": "1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/react-syntax-highlighter": "^15.5.13",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-rsc": "^0.5.39",
+    "cf": "^1.0.0-rc.6",
     "linkedom": "^0.18.13",
+    "server-only": "^0.0.1",
     "supabase": "^2.122.0",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "server-only": "^0.0.1",
-    "tsx": "^4.23.15"
+    "vite": "^8.3.0"
   },
   "overrides": {
     "fflate": "0.7.5",
     "argparse": "^2.0.1"
-  }
+  },
+  "type": "module"
 }

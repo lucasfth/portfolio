@@ -4,11 +4,11 @@ let linter: Promise<LocalLinter> | null = null;
 
 function getLinter(): Promise<LocalLinter> {
   linter ??= (async () => {
-    const [{ LocalLinter, Dialect }, { binaryInlined }] = await Promise.all([
+    const [{ LocalLinter, Dialect }, { binary }] = await Promise.all([
       import("harper.js"),
-      import("harper.js/binaryInlined"),
+      import("harper.js/binary"),
     ]);
-    const instance = new LocalLinter({ binary: binaryInlined, dialect: Dialect.American });
+    const instance = new LocalLinter({ binary, dialect: Dialect.American });
     await instance.setup();
     return instance;
   })().catch((error) => {

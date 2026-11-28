@@ -153,12 +153,12 @@ export default function GameClient({
         let linterPromise = grammarLinterRef.current;
         if (linterPromise === null) {
           linterPromise = (async () => {
-            const [{ WorkerLinter, Dialect }, { binaryInlined }] = await Promise.all([
+            const [{ WorkerLinter, Dialect }, { binary }] = await Promise.all([
               import("harper.js"),
-              import("harper.js/binaryInlined"),
+              import("harper.js/binary"),
             ]);
             const linter = new WorkerLinter({
-              binary: binaryInlined,
+              binary,
               dialect: Dialect.American,
             });
             await linter.setup();
@@ -261,9 +261,13 @@ export default function GameClient({
     setSubmitting(true);
     setSubmissionError("");
     try {
+      const turnstileToken = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value;
       const response = await fetch("/api/game/scores", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(turnstileToken ? { "cf-turnstile-response": turnstileToken } : {}),
+        },
         body: JSON.stringify({ token: runToken, nickname, sentence }),
       });
       const result = (await response.json()) as ScoreResponse;

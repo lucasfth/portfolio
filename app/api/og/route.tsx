@@ -1,5 +1,10 @@
 import { ImageResponse } from "@vercel/og";
 
+// On Workers, fetch private build assets through the binding, not a same-Worker HTTP subrequest.
+async function fetchStatic(url: string): Promise<Response> {
+  return fetch(url);
+}
+
 export const runtime = "nodejs";
 
 // Fixed, static asset paths. These are the ONLY URLs this route fetches —
@@ -29,7 +34,7 @@ async function staticDataUrl(
   if (!host) return null;
   try {
     const url = `${proto}://${host}${path}`;
-    const resp = await fetch(url);
+    const resp = await fetchStatic(url);
     if (!resp.ok) return null;
     const buf = await resp.arrayBuffer();
     // Edge runtimes may not expose Buffer; convert manually.
@@ -58,15 +63,15 @@ export async function GET(req: Request) {
     80
   );
 
-  const host = req.headers.get("host");
-  const proto = req.headers.get("x-forwarded-proto") || "https";
+  const { host, protocol } = new URL(req.url);
+  const proto = protocol.slice(0, -1);
 
   // Font is mandatory for @vercel/og.
   const fontUrl = host ? `${proto}://${host}${FONT_PATH}` : null;
   let fonts: any[] = [];
   if (fontUrl) {
     try {
-      const resp = await fetch(fontUrl);
+      const resp = await fetchStatic(fontUrl);
       if (resp.ok) {
         fonts.push({
           name: "Inter",
@@ -85,7 +90,7 @@ export async function GET(req: Request) {
 
   // Space Mono is optional; fall back to Inter if it cannot be fetched.
   try {
-    const resp = host ? await fetch(`${proto}://${host}${MONO_PATH}`) : null;
+    const resp = host ? await fetchStatic(`${proto}://${host}${MONO_PATH}`) : null;
     if (resp?.ok) {
       fonts.push({ name: "Space Mono", data: await resp.arrayBuffer(), weight: 400, style: "normal" });
     }

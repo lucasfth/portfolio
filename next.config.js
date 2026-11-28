@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 const { withBotId } = require("botid/next/config");
 
 /** @type {import('next').NextConfig} */
@@ -41,5 +43,6 @@ const nextConfig = {
   },
 };
 
-// BotID proxies its challenge script through this site so blockers cannot strip it.
-module.exports = withBotId(nextConfig);
+// Keep BotID rewrites on Vercel only. The Cloudflare trial must not proxy
+// challenge requests (which would forward browser credential headers).
+export default process.env.CLOUDFLARE ? nextConfig : withBotId(nextConfig);

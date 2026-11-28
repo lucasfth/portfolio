@@ -18,8 +18,11 @@ let model: Promise<Model> | null = null;
 
 function getModel(): Promise<Model> {
   model ??= (async () => {
-    const ort = await import("onnxruntime-web");
+    const ort = await import("onnxruntime-web/wasm");
     ort.env.wasm.numThreads = 1;
+    // Vite's Cloudflare build can resolve this package's default browser entry
+    // in server-reference analysis. Explicitly select the external-WASM build;
+    // keep the WASM loaded from disk as before rather than embedding it in JS.
     ort.env.wasm.wasmBinary = await readFile(path.join(ORT_DIR, "ort-wasm-simd-threaded.wasm"));
     const [bytes, vocabText] = await Promise.all([
       readFile(path.join(MODEL_DIR, "model_q8.onnx")),

@@ -2,22 +2,60 @@ import "server-only";
 import { checkBotId } from "botid/server";
 import { isSameOriginBrowser } from "./x402";
 
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+/** Cloudflare Turnstile token verification (server-side; fail closed). */
+export async function verifyTurnstile(
+  request: Request,
+  token: string,
+  secret: string,
+  fetcher: typeof fetch = fetch,
+  expectedHostname = new URL(request.url).hostname,
+): Promise<boolean> {
+  try {
+    const body = new URLSearchParams({ secret, response: token });
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (ip) body.set("remoteip", ip);
+    const response = await fetcher(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    });
+    if (!response.ok) return false;
+    const result: unknown = await response.json();
+    if (!result || typeof result !== "object") return false;
+    const data = result as { success?: unknown; hostname?: unknown; action?: unknown };
+    return data.success === true && data.hostname === expectedHostname && data.action === "game_score";
+  } catch {
+    return false;
+  }
+}
+
+
 export type HumanCheck = "human" | "not_human" | "unavailable";
 
 /**
  * Decides whether a leaderboard save is free.
  * On Vercel, Vercel BotID must classify the session as human: an invisible browser
  * challenge, verified server-side, plus Deep Analysis when enabled in the project.
- * Off Vercel (local runs, tests) only the Fetch Metadata check applies.
- * Verified bots such as signed AI agents are not human, so they pay.
+ * On Cloudflare Workers, the submitted Turnstile token must pass Siteverify with
+ * matching request hostname and `game_score` action. Missing or failed verification
+ * fails closed. Verified bots such as signed AI agents are not human, so they pay.
  */
 export async function checkHuman(request: Request): Promise<HumanCheck> {
   if (!isSameOriginBrowser(request)) return "not_human";
-  if (!process.env.VERCEL) return "human";
-  try {
-    const result = await checkBotId();
-    return result.isHuman && !result.isBot && !result.isVerifiedBot && !result.bypassed ? "human" : "not_human";
-  } catch {
-    return "unavailable";
+  if (process.env.VERCEL) {
+    try {
+      const result = await checkBotId();
+      return result.isHuman && !result.isBot && !result.isVerifiedBot && !result.bypassed ? "human" : "not_human";
+    } catch {
+      return "unavailable";
+    }
   }
+  // Workers must validate the submitted Turnstile token at the authority URL.
+  // Missing secret/token, API failure, action/hostname mismatch all fail closed.
+  const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
+  const token = request.headers.get("cf-turnstile-response");
+  if (!secret || !token || token.length > 2048) return "unavailable";
+  return (await verifyTurnstile(request, token, secret)) ? "human" : "not_human";
 }

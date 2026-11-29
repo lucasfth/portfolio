@@ -5,7 +5,8 @@ import { getRadarEdition, radarEditionStale, type RadarEdition } from "@/lib/rad
 
 type RadarItem = RadarEdition["items"][number];
 
-export const revalidate = 1800;
+// The publisher can land on a different Worker instance from the reader.
+export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
   "A daily, machine-curated list of tech news, releases and repos I care about. Collected from feeds, Reddit, GitHub and Hacker News, ranked and summarised by a local LLM.";

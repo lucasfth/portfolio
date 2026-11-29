@@ -6,12 +6,26 @@
         <link>https://lucashanson.dk/blog</link>
         <atom:link href="https://lucashanson.dk/rss.xml" rel="self" type="application/rss+xml"/>
         <language>en-us</language>
-        <lastBuildDate>Thu, 29 Oct 2026 13:00:09 GMT</lastBuildDate>
-        <pubDate>Thu, 29 Oct 2026 13:00:09 GMT</pubDate>
+        <lastBuildDate>Sat, 28 Nov 2026 10:10:33 GMT</lastBuildDate>
+        <pubDate>Sat, 28 Nov 2026 10:10:33 GMT</pubDate>
         <managingEditor>contact@lucashanson.dk (Lucas Hanson)</managingEditor>
         <webMaster>contact@lucashanson.dk (Lucas Hanson)</webMaster>
 
         
+        <item>
+          <title>I moved my agent off the phone</title>
+          <description>Five months of running my AI agent on an old Android phone ended in a Mac mini. What the new box is, what I deleted, and what I have not proved.</description>
+          <link>https://lucashanson.dk/blog/i-moved-my-agent-off-the-phone</link>
+          <guid isPermaLink="true">https://lucashanson.dk/blog/i-moved-my-agent-off-the-phone</guid>
+          <pubDate>Sat, 07 Nov 2026 00:00:00 GMT</pubDate>
+        </item>
+        <item>
+          <title>I&apos;ve become a data hoarder</title>
+          <description>2,544 notes, 9.8 MB of Markdown, and a raven named Muninn. No vector database: an inverted index, math, and a ledger that keeps the bytes, so the whole hoard answers a question in about 22 milliseconds.</description>
+          <link>https://lucashanson.dk/blog/i-became-a-data-hoarder</link>
+          <guid isPermaLink="true">https://lucashanson.dk/blog/i-became-a-data-hoarder</guid>
+          <pubDate>Wed, 04 Nov 2026 00:00:00 GMT</pubDate>
+        </item>
         <item>
           <title>The code they write</title>
           <description>I sent a draft to four models. Three said fine. One said it reads machine-written. Code review works the same trick, except the code ships to production.</description>

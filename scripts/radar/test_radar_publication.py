@@ -271,6 +271,7 @@ class PublisherModeTests(unittest.TestCase):
             request = post.call_args.args[0]
             self.assertEqual(request.full_url, "https://example.test/api/radar/publish")
             self.assertEqual(request.get_header("Authorization"), "Bearer unit-test-publisher-token-00000000")
+            self.assertEqual(request.get_header("User-agent"), "Loki-Radar-Publisher/1.0")
             self.assertEqual(json.loads(request.data), edition)
             self.assertEqual(list(json.loads(request.data)), list(edition))
 

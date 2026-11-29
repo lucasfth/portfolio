@@ -5,6 +5,9 @@ import GameClient from "./GameClient";
 import { createChallenge } from "@/lib/game/challenge";
 import { SITE_URL } from "@/lib/content";
 
+// The initial challenge and clock are generated for this request, not at build time.
+export const dynamic = "force-dynamic";
+
 const title = "Damage Control";
 const description =
   "Write one incident report that survives twenty escalating, time-sensitive rules. New rules every day. Humans and agents welcome.";

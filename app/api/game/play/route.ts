@@ -58,7 +58,9 @@ export async function POST(request: Request) {
     });
   }
 
-  const misspelled = await findMisspellings(input.sentence as string);
+  const sentence = input.sentence as string;
+  const misspelled = await findMisspellings(sentence).catch(() => null);
+  if (!misspelled) return fail(503, "game_validation_unavailable");
   if (misspelled.length > 0) {
     return fail(422, "misspelled_words", {
       level,
@@ -67,7 +69,8 @@ export async function POST(request: Request) {
       message: `Use real English words. Not recognised: ${misspelled.join(", ")}.`,
     });
   }
-  const grammar = await checkGrammar(input.sentence as string);
+  const grammar = await checkGrammar(sentence).catch(() => null);
+  if (!grammar) return fail(503, "game_validation_unavailable");
   if (!grammar.ok) {
     return fail(422, "not_a_sentence", { level, token: input.token, message: NOT_A_SENTENCE_MESSAGE });
   }

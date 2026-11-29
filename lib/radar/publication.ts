@@ -70,7 +70,7 @@ export async function getRadarEdition(): Promise<RadarEdition> {
     body: "{}",
     signal: AbortSignal.timeout(10_000),
   });
-  const response = await fetch(request, { next: { revalidate: 1800 } });
+  const response = await fetch(request, { cache: "no-store" });
   if (!response.ok) throw new Error(`Radar RPC returned HTTP ${response.status}`);
   const edition: unknown = await response.json();
   if (!isRadarEdition(edition)) throw new Error("Radar RPC returned an invalid public edition");

@@ -23,6 +23,7 @@ def publish_edition(edition: dict) -> None:
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
+            "User-Agent": "Loki-Radar-Publisher/1.0",
         },
     )
     try:

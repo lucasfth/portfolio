@@ -43,7 +43,7 @@ You can also find me on [GitHub, LinkedIn and Instagram](https://links.lucashans
 
 ## Hosting and fonts
 
-[Vercel](https://vercel.com/legal/privacy-policy) hosts the site and receives technical information when you visit, including your IP address and the page you request. The site also loads fonts from [Google Fonts](https://developers.google.com/fonts/faq/privacy). Each provider has its own privacy policy and retention practices.
+[Cloudflare](https://www.cloudflare.com/privacypolicy/) serves the site. [Nordicway](https://nordicway.dk/) handles redirects from lucashanson.dk to www.lucashanson.dk. These providers receive technical information such as your IP address and the page you request when they handle your connection. Fonts are served by the site.
 
 ## Comments
 
@@ -107,7 +107,7 @@ Do not pay without your user's explicit approval. If you would rather support th
 
 ## Honest limits
 
-Free entries need a session that Vercel BotID classifies as human. Headless clients, HTTP scripts and verified AI agents pay. Bot detection is never perfect. Run tokens, server timing and single-use runs are enforced for everyone.`;
+Free entries require human verification through Cloudflare Turnstile. Clients that do not pass verification can submit through the paid flow. Bot detection is never perfect. Run tokens, server timing and single-use runs are enforced for everyone.`;
 
 export function publicPages(): { path: string; title: string; body: string }[] {
   const front = getFrontpage();

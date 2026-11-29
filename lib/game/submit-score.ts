@@ -80,11 +80,14 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
 
   const check = checkSentence(input.sentence, 20, now);
   if (check.ok === false) return fail(422, check.code, { failedRuleIds: check.failedRuleIds });
-  const misspelled = await findMisspellings(input.sentence as string);
+  const misspelled = await findMisspellings(input.sentence as string).catch(() => null);
+  if (!misspelled) return fail(503, "game_validation_unavailable");
   if (misspelled.length > 0) {
     return fail(422, "misspelled_words", { misspelled, message: `Use real English words. Not recognised: ${misspelled.join(", ")}.` });
   }
-  if (!(await checkGrammar(input.sentence as string)).ok) {
+  const grammar = await checkGrammar(input.sentence as string).catch(() => null);
+  if (!grammar) return fail(503, "game_validation_unavailable");
+  if (!grammar.ok) {
     return fail(422, "not_a_sentence", { message: NOT_A_SENTENCE_MESSAGE });
   }
 

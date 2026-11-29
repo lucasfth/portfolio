@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -23,6 +23,8 @@ export default function GalleryPageClient({
   images,
 }: GalleryPageClientProps) {
   const [enlargedIndex, setEnlargedIndex] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   return (
     <>
@@ -64,6 +66,7 @@ export default function GalleryPageClient({
             <button
               key={image.src}
               className="gallery-item"
+              disabled={!ready}
               onClick={() => setEnlargedIndex(index)}
               aria-label={`Enlarge image ${image.alt}`}
             >

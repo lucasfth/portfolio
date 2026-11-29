@@ -63,6 +63,9 @@ export default function GameClient({
 }) {
   const [challenge, setChallenge] = useState(initialChallenge);
   const [now, setNow] = useState(() => new Date(initialNow));
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
   const [sentence, setSentence] = useState("");
   const [cleared, setCleared] = useState(0);
   const [runToken, setRunToken] = useState<string | null>(null);
@@ -411,6 +414,7 @@ export default function GameClient({
             </span>
             <textarea
               id="incident-sentence"
+              disabled={!ready}
               className="mt-3 min-h-32 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm leading-7 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-border-strong focus:ring-2 focus:ring-ring/30"
               maxLength={500}
               onChange={(event) => handleSentenceChange(event.currentTarget.value)}

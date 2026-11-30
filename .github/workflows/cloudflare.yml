@@ -78,5 +78,5 @@ jobs:
           npx --no-install cf deploy --prebuilt --tag "$GITHUB_SHA" --message "GitHub Actions $GITHUB_RUN_ID"
           curl -fsSL --retry 3 --max-time 20 https://www.lucashanson.dk/ -o /dev/null
           curl -fsS --retry 3 --max-time 20 https://www.lucashanson.dk/sitemap.xml -o /tmp/portfolio-sitemap.xml
-          grep -Fq '<loc>https://lucashanson.dk/' /tmp/portfolio-sitemap.xml
+          grep -Eq '<loc>https://lucashanson\.dk/?</loc>' /tmp/portfolio-sitemap.xml
           if grep -Eq 'workers\.dev|/admin' /tmp/portfolio-sitemap.xml; then exit 1; fi

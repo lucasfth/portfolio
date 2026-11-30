@@ -2,7 +2,7 @@ import { ImageResponse } from "@vercel/og";
 
 // On Workers, fetch private build assets through the binding, not a same-Worker HTTP subrequest.
 async function fetchStatic(url: string): Promise<Response> {
-  return fetch(url);
+  return fetch(url, { redirect: "error" });
 }
 
 export const runtime = "nodejs";
@@ -15,6 +15,7 @@ const IMAGE_PATH = "/images/urban/DSCF4550.jpg";
 // hbit mark from lucasfth/brand v1 (synced into public/brand/).
 const MARK_PATH = "/brand/hbit-mark-warm-on-dark.svg";
 const BEAMS = ["#f3874e", "#859867", "#5f9f9d"];
+const ASSET_ORIGIN = "https://www.lucashanson.dk";
 
 // Keep titles short and single-line for the OG card.
 function cleanText(value: string | null, max = 120): string {
@@ -26,14 +27,11 @@ function cleanText(value: string | null, max = 120): string {
 /** Fetch a same-origin static asset and return it as a base64 data URL.
  *  Returns null on any failure (missing asset, network error). */
 async function staticDataUrl(
-  host: string | null,
-  proto: string,
   path: string,
   contentType: string
 ): Promise<string | null> {
-  if (!host) return null;
   try {
-    const url = `${proto}://${host}${path}`;
+    const url = `${ASSET_ORIGIN}${path}`;
     const resp = await fetchStatic(url);
     if (!resp.ok) return null;
     const buf = await resp.arrayBuffer();
@@ -63,26 +61,15 @@ export async function GET(req: Request) {
     80
   );
 
-  const { host, protocol } = new URL(req.url);
-  const proto = protocol.slice(0, -1);
-
   // Font is mandatory for @vercel/og.
-  const fontUrl = host ? `${proto}://${host}${FONT_PATH}` : null;
-  let fonts: any[] = [];
-  if (fontUrl) {
-    try {
-      const resp = await fetchStatic(fontUrl);
-      if (resp.ok) {
-        fonts.push({
-          name: "Inter",
-          data: await resp.arrayBuffer(),
-          weight: 700,
-          style: "normal",
-        });
-      }
-    } catch {
-      // handled by the empty-check below
+  const fonts: any[] = [];
+  try {
+    const resp = await fetchStatic(`${ASSET_ORIGIN}${FONT_PATH}`);
+    if (resp.ok) {
+      fonts.push({ name: "Inter", data: await resp.arrayBuffer(), weight: 700, style: "normal" });
     }
+  } catch {
+    // handled by the empty-check below
   }
   if (fonts.length === 0) {
     return new Response("OG font unavailable", { status: 500 });
@@ -90,8 +77,8 @@ export async function GET(req: Request) {
 
   // Space Mono is optional; fall back to Inter if it cannot be fetched.
   try {
-    const resp = host ? await fetchStatic(`${proto}://${host}${MONO_PATH}`) : null;
-    if (resp?.ok) {
+    const resp = await fetchStatic(`${ASSET_ORIGIN}${MONO_PATH}`);
+    if (resp.ok) {
       fonts.push({ name: "Space Mono", data: await resp.arrayBuffer(), weight: 400, style: "normal" });
     }
   } catch {
@@ -101,8 +88,8 @@ export async function GET(req: Request) {
 
   // Fixed local image (static path, not user input).
   const [imageSrc, markSrc] = await Promise.all([
-    staticDataUrl(host, proto, IMAGE_PATH, "image/jpeg"),
-    staticDataUrl(host, proto, MARK_PATH, "image/svg+xml"),
+    staticDataUrl(IMAGE_PATH, "image/jpeg"),
+    staticDataUrl(MARK_PATH, "image/svg+xml"),
   ]);
 
   const imageResponse = new ImageResponse(

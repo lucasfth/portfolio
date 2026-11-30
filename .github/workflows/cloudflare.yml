@@ -94,7 +94,11 @@ jobs:
             20261130101458_game_settlement_recovery.sql \
             20261130111712_game_payment_authorizations.sql; do
             migration="supabase/migrations/$file"
-            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
+            if [[ "$file" == 20261130101458_game_settlement_recovery.sql ]]; then
+              psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration"
+            else
+              psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
+            fi
           done
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/operations/retire_legacy_game_payment_rpcs.sql
           npm run test:game:db

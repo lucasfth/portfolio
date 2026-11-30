@@ -118,10 +118,11 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     } });
   }
 
+  const config = readX402Config();
   try {
     const receipt = await readPaidRun(run.id);
     if (receipt) {
-      if (!signatureHash || receipt.paymentRef?.signatureHash !== signatureHash) return fail(409, "run_already_submitted");
+      if (!config || !signatureHash || receipt.paymentRef?.signatureHash !== signatureHash) return fail(409, "run_already_submitted");
       if (receipt.state !== "settled" || receipt.score?.runId !== run.id || !receipt.transaction || !receipt.network) return unconfirmedPayment();
       return saveScore(receipt.score, { success: true, transaction: receipt.transaction, network: receipt.network });
     }
@@ -134,6 +135,8 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
 
   const check = checkSentence(input.sentence, 20, now);
   if (check.ok === false) return fail(422, check.code, { failedRuleIds: check.failedRuleIds });
+  // Verify once, before calling Gimle, to protect its shared validator capacity.
+  // The browser resets the one-use challenge even when a later save step fails.
   const human = await checkHuman(request);
   if (human === "unsupported_host") {
     return fail(403, "human_check_unsupported_host", { message: "Score saving is only available on www.lucashanson.dk. You can still play here." });
@@ -147,7 +150,6 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   if (human === "unavailable") {
     return fail(503, "human_check_unavailable", { message: "The bot check is unavailable. Nothing was charged. Try again shortly." });
   }
-  const config = readX402Config();
   const payment = human === "human" ? null : decodePayment(signature);
   if (human === "not_human") {
     if (!config) {

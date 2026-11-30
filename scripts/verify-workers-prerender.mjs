@@ -4,6 +4,12 @@ import { createHash } from "node:crypto";
 import { appIsrCacheKey } from "vinext/internal/server/isr-cache";
 
 const manifest = JSON.parse(readFileSync("dist/server/vinext-prerender.json", "utf8"));
+const publicPages = new Set(["/", "/about", "/aperture", "/bitcoin", "/blog", "/contact", "/developers", "/privacy", "/projects", "/404"]);
+for (const collection of ["aperture", "blog", "projects"]) {
+  for (const file of readdirSync(`public/content/${collection}`)) {
+    if (file.endsWith(".md")) publicPages.add(`/${collection}/${file.slice(0, -3)}`);
+  }
+}
 const live = new Set(["/admin", "/game", "/radar", "/stats"]);
 for (const route of live) {
   assert.ok(manifest.routes.some(row => row.route === route && row.status === "skipped"), `${route} must stay dynamic`);
@@ -11,7 +17,7 @@ for (const route of live) {
 const rendered = manifest.routes.filter(row => row.status === "rendered");
 for (const row of rendered) {
   const path = row.path ?? row.route;
-  assert.ok(!live.has(path) && !path.startsWith("/api/"), `Private or live route prerendered: ${path}`);
+  assert.ok(publicPages.has(path), `Route is not approved for public prerender: ${path}`);
 }
 const dir = ".cloudflare/output/v1/workers/default/assets/_vinext/static-cache";
 const files = readdirSync(dir).filter(name => /\.(html|rsc)$/.test(name));

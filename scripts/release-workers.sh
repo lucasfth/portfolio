@@ -23,6 +23,7 @@ shape() {
 smoke() {
   curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
     curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1
+  test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/_vinext/static-cache/index.json")" = 404 || return 1
   local path
   for path in radar stocks weather; do
     test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/api/admin/$path")" = 401 || return 1

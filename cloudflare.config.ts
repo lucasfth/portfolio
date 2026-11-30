@@ -5,7 +5,7 @@ export default defineConfig({
     name: process.env.PORTFOLIO_PREVIEW === "1"
       ? "lucashanson-portfolio-migration-preview"
       : "lucashanson-portfolio-trial-20261128",
-    entrypoint: "vinext/server/fetch-handler",
+    entrypoint: "./worker-entry.ts",
     compatibilityDate: "2026-11-28",
     compatibilityFlags: ["nodejs_compat"],
     assets: {

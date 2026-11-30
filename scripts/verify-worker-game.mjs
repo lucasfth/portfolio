@@ -81,6 +81,11 @@ async function leaderboard() {
   return { cache: response.headers.get("cache-control"), scores: body.scores };
 }
 try {
+  for (const prefix of ["/_vinext/static-cache/", "/_vinext%2Fstatic-cache/"]) {
+    const response = await worker.dispatchFetch(`https://www.lucashanson.dk${prefix}index.json`);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
   const before = await leaderboard();
   assert.deepEqual(before.scores, []);
   scores = [{ normalized_nickname: "fixture player", display_nickname: "Fixture Player", level: 20, elapsed_ms: 12345, created_at: "2026-11-28T12:00:00Z" }];

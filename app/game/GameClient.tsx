@@ -9,6 +9,7 @@ import { createChallenge } from "@/lib/game/challenge";
 import type { GrammarIssue } from "@/lib/game/grammar";
 import { hasObviousGibberish, summarizeHarperLints } from "@/lib/game/grammar";
 import { countTokens, evaluateRules } from "@/lib/game/rules";
+import Turnstile, { turnstileSiteKey } from "./Turnstile";
 
 interface LeaderboardEntry {
   displayNickname: string;
@@ -67,6 +68,8 @@ export default function GameClient({
   useEffect(() => setReady(true), []);
 
   const [sentence, setSentence] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [scoreAttempts, setScoreAttempts] = useState(0);
   const [cleared, setCleared] = useState(0);
   const [runToken, setRunToken] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -258,13 +261,12 @@ export default function GameClient({
       !allVisibleRulesPass ||
       containsObviousGibberish ||
       runToken === null ||
-      submitting
+      submitting || (turnstileSiteKey && !turnstileToken)
     ) return;
 
     setSubmitting(true);
     setSubmissionError("");
     try {
-      const turnstileToken = document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value;
       const response = await fetch("/api/game/scores", {
         method: "POST",
         headers: {
@@ -279,7 +281,7 @@ export default function GameClient({
           throw new Error(`The server rejected rules ${result.failedRuleIds.join(", ")}.`);
         }
         if (response.status === 402) {
-          throw new Error("Your browser did not pass the bot check, so this entry counts as automated. Reload the page and try a new run, or turn off extensions that block scripts.");
+          throw new Error("Human verification did not pass. Complete the refreshed check and try saving again.");
         }
         if (result.error === "run_already_submitted") {
           throw new Error("This run is already on the board. Start a new run to try again.");
@@ -300,6 +302,8 @@ export default function GameClient({
         error instanceof Error ? error.message : "The score could not be saved."
       );
     } finally {
+      setTurnstileToken("");
+      setScoreAttempts(attempts => attempts + 1);
       setSubmitting(false);
     }
   }
@@ -531,6 +535,7 @@ export default function GameClient({
                 </p>
               )}
               <form className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleSubmitScore}>
+                <Turnstile onToken={setTurnstileToken} attempt={scoreAttempts} />
                 <label className="block">
                   <span className="sr-only">Leaderboard nickname</span>
                   <input
@@ -548,6 +553,7 @@ export default function GameClient({
                     !allVisibleRulesPass ||
                     containsObviousGibberish ||
                     !nickname.trim() ||
+                    Boolean(turnstileSiteKey && !turnstileToken) ||
                     submitting ||
                     runToken === null
                   }

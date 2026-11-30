@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import BotId from "./BotId";
 import GameClient from "./GameClient";
 import { createChallenge } from "@/lib/game/challenge";
@@ -25,10 +24,7 @@ export default function GamePage() {
   const now = new Date();
   return (
     <>
-      <BotId />
-      {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
-        <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-      )}
+      {process.env.VERCEL && <BotId />}
       <GameClient
         initialChallenge={createChallenge(now)}
         initialNow={now.toISOString()}

@@ -1,5 +1,5 @@
 import "server-only";
-import { checkBotId } from "botid/server";
+
 import { isSameOriginBrowser } from "./x402";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -11,6 +11,7 @@ export async function verifyTurnstile(
   secret: string,
   fetcher: typeof fetch = fetch,
   expectedHostname = new URL(request.url).hostname,
+  throwOnOutage = false,
 ): Promise<boolean> {
   try {
     const body = new URLSearchParams({ secret, response: token });
@@ -20,13 +21,19 @@ export async function verifyTurnstile(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
+      signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) throw new Error("Siteverify unavailable");
     const result: unknown = await response.json();
-    if (!result || typeof result !== "object") return false;
-    const data = result as { success?: unknown; hostname?: unknown; action?: unknown };
+    if (!result || typeof result !== "object") throw new Error("Invalid Siteverify response");
+    const data = result as { success?: unknown; hostname?: unknown; action?: unknown; "error-codes"?: string[] };
+    if (typeof data.success !== "boolean" || data["error-codes"]?.some(code =>
+      ["internal-error", "invalid-input-secret", "missing-input-secret"].includes(code))) {
+      throw new Error("Siteverify unavailable");
+    }
     return data.success === true && data.hostname === expectedHostname && data.action === "game_score";
-  } catch {
+  } catch (error) {
+    if (throwOnOutage) throw error;
     return false;
   }
 }
@@ -46,16 +53,20 @@ export async function checkHuman(request: Request): Promise<HumanCheck> {
   if (!isSameOriginBrowser(request)) return "not_human";
   if (process.env.VERCEL) {
     try {
+      const { checkBotId } = await import("botid/server");
       const result = await checkBotId();
       return result.isHuman && !result.isBot && !result.isVerifiedBot && !result.bypassed ? "human" : "not_human";
     } catch {
       return "unavailable";
     }
   }
-  // Workers must validate the submitted Turnstile token at the authority URL.
-  // Missing secret/token, API failure, action/hostname mismatch all fail closed.
-  const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
   const token = request.headers.get("cf-turnstile-response");
-  if (!secret || !token || token.length > 2048) return "unavailable";
-  return (await verifyTurnstile(request, token, secret)) ? "human" : "not_human";
+  if (!token || token.length > 2048) return "not_human";
+  const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
+  if (!secret) return "unavailable";
+  try {
+    return (await verifyTurnstile(request, token, secret, fetch, undefined, true)) ? "human" : "not_human";
+  } catch {
+    return "unavailable";
+  }
 }

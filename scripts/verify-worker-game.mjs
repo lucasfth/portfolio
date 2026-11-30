@@ -18,14 +18,27 @@ const modules = [main, ...files].map((path) => ({
 const key = "b".repeat(64);
 const calls = [];
 let healthy = true;
+let scores = [];
+let leaderboardReads = 0;
 const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
   name: "portfolio",
   modules,
   compatibilityDate: config.compatibilityDate,
   compatibilityFlags: config.compatibilityFlags,
-  bindings: { GAME_RUN_SECRET: "a".repeat(48), GAME_VALIDATOR_KEY: key },
+  bindings: {
+    GAME_RUN_SECRET: "a".repeat(48), GAME_VALIDATOR_KEY: key,
+    SUPABASE_URL: "https://leaderboard.test", SUPABASE_SECRET_KEY: "fixture-key",
+  },
   serviceBindings: { ASSETS: () => new Response(null, { status: 404 }) },
   outboundService: async (request) => {
+    const url = new URL(request.url);
+    if (url.origin === "https://leaderboard.test") {
+      assert.equal(url.pathname, "/rest/v1/game_scores");
+      assert.equal(url.searchParams.get("date"), "eq.2026-11-28");
+      assert.equal(request.method, "GET");
+      leaderboardReads++;
+      return Response.json(scores);
+    }
     assert.equal(request.url, "https://gimle.tail3e4ba0.ts.net:10000/validate");
     assert.equal(request.method, "POST");
     assert.ok(request.headers.get("authorization") === `Bearer ${key}`);
@@ -44,7 +57,22 @@ async function play(body) {
   });
   return [response.status, await response.json()];
 }
+async function leaderboard() {
+  const response = await worker.dispatchFetch("https://www.lucashanson.dk/api/game/leaderboard?date=2026-11-28");
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  return { cache: response.headers.get("cache-control"), scores: body.scores };
+}
 try {
+  const before = await leaderboard();
+  assert.deepEqual(before.scores, []);
+  scores = [{ normalized_nickname: "fixture player", display_nickname: "Fixture Player", level: 20, elapsed_ms: 12345, created_at: "2026-11-28T12:00:00Z" }];
+  const after = await leaderboard();
+  assert.deepEqual(after.scores, [{ displayNickname: "Fixture Player", level: 20, elapsedMs: 12345, createdAt: "2026-11-28T12:00:00Z" }]);
+  assert.equal(leaderboardReads, 2);
+  assert.deepEqual([before.cache, after.cache], ["no-store", "no-store"]);
+  console.log("Packaged Worker: consecutive leaderboard requests read fresh data and are not cacheable.");
+
   const [started, init] = await play({});
   assert.equal(started, 200);
   assert.equal(init.nextRule.id, "R01");

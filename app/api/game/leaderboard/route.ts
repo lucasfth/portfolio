@@ -1,7 +1,9 @@
-import { unstable_cache } from "next/cache";
 import { fetchLeaderboard, isSetupError } from "@/lib/game/store";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const HEADERS = { "Cache-Control": "no-store" };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 
@@ -17,18 +19,12 @@ export async function GET(request: Request) {
   ) {
     return Response.json(
       { error: "invalid_date", message: "Use a real UTC date in YYYY-MM-DD form." },
-      { status: 400, headers: { "Cache-Control": "no-store" } }
+      { status: 400, headers: HEADERS }
     );
   }
 
-  const readCachedLeaderboard = unstable_cache(
-    () => fetchLeaderboard(date),
-    ["game-leaderboard", date],
-    { revalidate: 30, tags: [`game-leaderboard-${date}`] }
-  );
-
   try {
-    const scores = await readCachedLeaderboard();
+    const scores = await fetchLeaderboard(date);
     return Response.json(
       {
         date,
@@ -39,7 +35,7 @@ export async function GET(request: Request) {
           createdAt,
         })),
       },
-      { headers: { "Cache-Control": "public, max-age=0, s-maxage=30" } }
+      { headers: HEADERS }
     );
   } catch (error) {
     const setupError = isSetupError(error);
@@ -50,7 +46,7 @@ export async function GET(request: Request) {
           ? "The leaderboard is not set up yet."
           : "Portfolio leaderboard is temporarily unavailable.",
       },
-      { status: 503, headers: { "Cache-Control": "no-store" } }
+      { status: 503, headers: HEADERS }
     );
   }
 }

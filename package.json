@@ -53,7 +53,7 @@
     "react-server-dom-webpack": "^19.3.1",
     "react-syntax-highlighter": "^16.1.2",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.7.0",
+    "tailwind-merge": "^3.7.1",
     "vinext": "^1.4.7"
   },
   "devDependencies": {

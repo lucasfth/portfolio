@@ -97,17 +97,13 @@ Playing is free for everyone. Every step is checked on the server clock.
 4. Repeat until \`cleared\` is 20. Clearing faster than one rule per second returns 429. Failed checks return 422 with \`failedRuleIds\`. Every word must be real English; made-up words return 422 \`misspelled_words\` with a \`misspelled\` list. The sentence must also be grammatical English with a verb; word lists and scrambled word order return 422 \`not_a_sentence\`.
 5. \`GET /api/game/leaderboard\` returns today's top 50.
 
-## Leaderboard entries cost agents a small fee
+## Leaderboard entries require browser verification
 
-\`POST /api/game/scores\` with \`{ "token": "...", "nickname": "...", "sentence": "..." }\` submits a finished run. A browser session that passes the site's invisible bot check enters for free. Other clients cannot enter the leaderboard while paid entries are closed. Each run can be submitted once.
-
-If the 402 lists no payment options, agent entries are closed. Playing stays free.
-
-Do not pay without your user's explicit approval. If you would rather support the site without a leaderboard entry, see [Bitcoin donations](https://lucashanson.dk/bitcoin).
+Save a finished run for free from the game page after passing Cloudflare Turnstile. Each run can be saved once. Paid entries are closed. Non-browser clients can play for free and read the leaderboard, but cannot submit scores: the score API returns 403 with no payment offer.
 
 ## Honest limits
 
-Free entries require human verification through Cloudflare Turnstile. Clients that do not pass verification can submit through the paid flow. Bot detection is never perfect. Run tokens, server timing and single-use runs are enforced for everyone.`;
+Bot detection is never perfect. Run tokens, server timing and single-use runs are enforced for everyone.`;
 
 export function publicPages(): { path: string; title: string; body: string }[] {
   const front = getFrontpage();

@@ -57,6 +57,8 @@ On `main`, `CLOUDFLARE_AUTODEPLOY=true` enables automatic production deployment.
 
 The release job stages an inactive version, preserves runtime bindings, checks that the build is still current and that the active version hasn't changed, then promotes it to 100%. If live smoke checks fail, it restores the previous version unless another deployment has intervened. It does not change routes, apply SQL migrations, submit scores, or make payments. Apply and verify required additive migrations separately before merging a release that depends on them. If a job is interrupted after promotion, check Cloudflare deployment history and the live site before re-running it.
 
+Turnstile checks the hostname returned by Siteverify against the actual request hostname, which must be `www.lucashanson.dk` or `lucashanson.dk`. Do not add `workers.dev` to the production allowlist. A public preview covers rendering and interactions, not a real Turnstile save. Verify challenge success, rejection/reset and a free score separately from the live game page on `www.lucashanson.dk`.
+
 For a manual preview with no production bindings:
 
 ```bash

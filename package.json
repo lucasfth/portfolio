@@ -78,10 +78,7 @@
   },
   "overrides": {
     "fflate": "0.7.5",
-    "argparse": "^2.0.1",
-    "@cf-wasm/satori": {
-      "satori": "0.33.5"
-    }
+    "argparse": "^2.0.1"
   },
   "type": "module"
 }

@@ -134,18 +134,16 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
 
   const check = checkSentence(input.sentence, 20, now);
   if (check.ok === false) return fail(422, check.code, { failedRuleIds: check.failedRuleIds });
-  const misspelled = await findMisspellings(input.sentence as string).catch(() => null);
-  if (!misspelled) return fail(503, "game_validation_unavailable");
-  if (misspelled.length > 0) {
-    return fail(422, "misspelled_words", { misspelled, message: `Use real English words. Not recognised: ${misspelled.join(", ")}.` });
-  }
-  const grammar = await checkGrammar(input.sentence as string).catch(() => null);
-  if (!grammar) return fail(503, "game_validation_unavailable");
-  if (!grammar.ok) {
-    return fail(422, "not_a_sentence", { message: NOT_A_SENTENCE_MESSAGE });
-  }
-
   const human = await checkHuman(request);
+  if (human === "unsupported_host") {
+    return fail(403, "human_check_unsupported_host", { message: "Score saving is only available on www.lucashanson.dk. You can still play here." });
+  }
+  if (human === "not_configured") {
+    return fail(503, "human_check_not_configured", { message: "Score saving is not configured. You can still play." });
+  }
+  if (human === "missing_token") {
+    return fail(403, "human_token_required", { message: "Complete the browser check before saving your score." });
+  }
   if (human === "unavailable") {
     return fail(503, "human_check_unavailable", { message: "The bot check is unavailable. Nothing was charged. Try again shortly." });
   }
@@ -167,6 +165,17 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     } catch {
       return fail(502, "payment_unavailable", { message: "The payment facilitator could not be reached. Nothing was charged." });
     }
+  }
+
+  const misspelled = await findMisspellings(input.sentence as string).catch(() => null);
+  if (!misspelled) return fail(503, "game_validation_unavailable");
+  if (misspelled.length > 0) {
+    return fail(422, "misspelled_words", { misspelled, message: `Use real English words. Not recognised: ${misspelled.join(", ")}.` });
+  }
+  const grammar = await checkGrammar(input.sentence as string).catch(() => null);
+  if (!grammar) return fail(503, "game_validation_unavailable");
+  if (!grammar.ok) {
+    return fail(422, "not_a_sentence", { message: NOT_A_SENTENCE_MESSAGE });
   }
 
   const score = { runId: run.id, date: getUtcDate(now), ...nickname, level: 20, elapsedMs: run.clearedAt - run.startedAt };

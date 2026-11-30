@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { revalidateTag } from "next/cache";
-import { claimRun, fetchLeaderboard, isSetupError, readSettlement, recordSettlement, releaseRejectedRun, storeBestScore, type SaveScoreInput } from "@/lib/game/store";
+import { claimPaidRun, fetchLeaderboard, isSetupError, readPaidRun, recordSettlement, storeBestScore, storeFreeScore, type SaveScoreInput } from "@/lib/game/store";
 import { checkSentence, normalizeNickname } from "@/lib/game/check";
 import { getUtcDate } from "@/lib/game/challenge";
 import { checkHuman } from "@/lib/game/human";
@@ -41,9 +42,9 @@ type ScoreRouteDependencies = {
   readX402Config: typeof readX402Config;
   verifyPayment: typeof verifyPayment;
   settlePayment: typeof settlePayment;
-  claimRun: typeof claimRun;
-  readSettlement: typeof readSettlement;
-  releaseRejectedRun: typeof releaseRejectedRun;
+  storeFreeScore: typeof storeFreeScore;
+  claimPaidRun: typeof claimPaidRun;
+  readPaidRun: typeof readPaidRun;
   recordSettlement: typeof recordSettlement;
   storeBestScore: typeof storeBestScore;
   fetchLeaderboard: typeof fetchLeaderboard;
@@ -54,12 +55,18 @@ type ScoreRouteDependencies = {
 
 const productionDependencies: ScoreRouteDependencies = {
   getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-  claimRun, readSettlement, releaseRejectedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag,
+  storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag,
 };
+
+function unconfirmedPayment() {
+  return fail(502, "settlement_unconfirmed", {
+    message: "Settlement could not be confirmed. No score was saved. Do not send another payment for this run.",
+  });
+}
 
 export async function submitScore(request: Request, dependencies: ScoreRouteDependencies = productionDependencies) {
   const { getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-    claimRun, readSettlement, releaseRejectedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag } = dependencies;
+    storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag } = dependencies;
   const secret = getRunSecret();
   if (!secret) return fail(503, "game_unavailable", { message: "The game server is not set up yet." });
 
@@ -78,31 +85,39 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   if (!run) return fail(400, "invalid_run", { message: "The run token is invalid or expired." });
   if (run.cleared !== 20) return fail(400, "run_incomplete", { cleared: run.cleared });
 
-  const save = async (score: SaveScoreInput, settlement?: { success: boolean; transaction: string; network: string }) => {
-    const saved = await storeBestScore(score);
-    revalidateTag(`game-leaderboard-${score.date}`, { expire: 0 });
-    const scores = await fetchLeaderboard(score.date);
-    const rankIndex = scores.findIndex(({ normalizedNickname }) => normalizedNickname === score.normalizedNickname);
-    return Response.json({ date: score.date, score: {
-      displayNickname: saved.displayNickname, level: saved.level, elapsedMs: saved.elapsedMs,
-      rank: rankIndex === -1 ? null : rankIndex + 1,
-    } }, { headers: { ...HEADERS, ...(settlement && {
-      "PAYMENT-RESPONSE": Buffer.from(JSON.stringify(settlement)).toString("base64"),
-    }) } });
-  };
-
-  const recoverPaidScore = async () => {
-    const receipt = await readSettlement(run.id);
-    if (!receipt) return null;
-    if (receipt.state !== "settled" || !receipt.score || !receipt.transaction || !receipt.network) {
-      return fail(409, "settlement_needs_reconciliation", { message: "Check the original payment. Do not pay again for this run." });
+  async function saveScore(score: SaveScoreInput, settlement?: { success: true; transaction: string; network: string }) {
+    try {
+      const saved = settlement ? await storeBestScore(score) : await storeFreeScore(score);
+      if (!saved) {
+        if (!settlement) return fail(409, "run_already_submitted");
+        throw new Error("Paid score not saved");
+      }
+      revalidateTag(`game-leaderboard-${score.date}`, { expire: 0 });
+      const scores = await fetchLeaderboard(score.date);
+      const rankIndex = scores.findIndex(({ normalizedNickname }) => normalizedNickname === score.normalizedNickname);
+      return Response.json({
+        date: score.date,
+        score: {
+          displayNickname: saved.displayNickname, level: saved.level, elapsedMs: saved.elapsedMs,
+          rank: rankIndex === -1 ? null : rankIndex + 1,
+        },
+      }, { headers: {
+        ...HEADERS,
+        ...(settlement ? { "PAYMENT-RESPONSE": Buffer.from(JSON.stringify(settlement)).toString("base64") } : {}),
+      } });
+    } catch (error) {
+      return settlement ? fail(503, "paid_score_pending", {
+        message: "Payment confirmed. Retry the same run without sending another payment to finish saving your score.",
+      }) : unavailable(error);
     }
-    return save(receipt.score, { success: true, transaction: receipt.transaction, network: receipt.network });
-  };
+  }
 
   try {
-    const recovered = await recoverPaidScore();
-    if (recovered) return recovered;
+    const receipt = await readPaidRun(run.id);
+    if (receipt) {
+      if (receipt.state !== "settled" || receipt.score?.runId !== run.id || !receipt.transaction || !receipt.network) return unconfirmedPayment();
+      return saveScore(receipt.score, { success: true, transaction: receipt.transaction, network: receipt.network });
+    }
   } catch (error) {
     return unavailable(error);
   }
@@ -128,7 +143,8 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     return fail(503, "human_check_unavailable", { message: "The bot check is unavailable. Nothing was charged. Try again shortly." });
   }
   const config = readX402Config();
-  const payment = human === "human" ? null : decodePayment(request.headers.get("payment-signature"));
+  const signature = request.headers.get("payment-signature");
+  const payment = human === "human" ? null : decodePayment(signature);
   if (human === "not_human") {
     if (!config || !payment) return paymentRequired(request.url, config, "PAYMENT-SIGNATURE header is required");
     if (!matchesRequirements(payment, config.requirements)) {
@@ -136,58 +152,43 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     }
     try {
       const verified = await verifyPayment(config, payment);
-      if (!verified.isValid) return paymentRequired(request.url, config, verified.invalidReason || "Payment is invalid");
+      if (verified.isValid !== true) return paymentRequired(request.url, config, verified.invalidReason || "Payment is invalid");
     } catch {
       return fail(502, "payment_unavailable", { message: "The payment facilitator could not be reached. Nothing was charged." });
     }
   }
 
-  // Claim before settling: a run is never charged twice, and a replay fails before payment.
-  const score = { runId: run.id, date: getUtcDate(now), ...nickname, level: 20, elapsedMs: now.getTime() - run.startedAt };
+  const score = { runId: run.id, date: getUtcDate(now), ...nickname, level: 20, elapsedMs: run.clearedAt - run.startedAt };
+  if (!payment || !config) return saveScore(score);
+
+  // Claim and persist the original score before sending any settlement request.
+  const { network, asset, payTo, amount } = config.requirements;
+  const authorization = payment.payload?.authorization;
+  const payer = authorization?.from;
+  const nonce = authorization?.nonce;
+  if (typeof payer !== "string" || !/^0x[\da-f]{40}$/iu.test(payer) ||
+      typeof nonce !== "string" || !/^0x[\da-f]{64}$/iu.test(nonce)) {
+    return paymentRequired(request.url, config, "An EIP-3009 payer and nonce are required");
+  }
   try {
-    const claimed = payment && config
-      ? await claimRun(run.id, score, config.requirements.network)
-      : await claimRun(run.id);
-    if (!claimed) return await recoverPaidScore() ?? fail(409, "run_already_submitted");
+    if (!(await claimPaidRun(score, {
+      network, asset, payTo, amount,
+      signatureHash: createHash("sha256").update(signature ?? "").digest("hex"),
+      payer, nonce,
+    }))) return fail(409, "run_already_submitted");
   } catch (error) {
     return unavailable(error);
   }
 
-  // Settle before writing, so a payment that fails settlement never reaches the board.
-  let receipt: { success: true; transaction: string; network: string } | undefined;
-  if (payment && config) {
-    const settlement = await settlePayment(config, payment).catch(() => null);
-    if (settlement?.success === false && settlement.transaction === "" &&
-        settlement.network === config.requirements.network &&
-        ["insufficient_funds", "invalid_payload", "invalid_payment_requirements"].includes(settlement.errorReason)) {
-      try {
-        await releaseRejectedRun(run.id);
-      } catch (error) {
-        return unavailable(error);
-      }
-      return paymentRequired(request.url, config, settlement.errorReason);
-    }
-    const transaction = typeof settlement?.transaction === "string" ? settlement.transaction : null;
-    const confirmed = settlement?.success === true && Boolean(transaction) && settlement.network === config.requirements.network;
-    try {
-      await recordSettlement(run.id, confirmed ? "settled" : "unconfirmed", transaction, config.requirements.network);
-    } catch {
-      return fail(502, "settlement_not_recorded", { message: "No score was saved. Check the payment before retrying." });
-    }
-    if (!confirmed || !transaction) {
-      // A transport failure cannot tell us whether settlement committed. Keep the
-      // claim rather than allowing a second charge for this run. Reconciliation
-      // must establish the transaction outcome before a retry is safe.
-      return fail(502, "settlement_unconfirmed", {
-        message: "Settlement could not be confirmed and no score was saved. Check the payment before starting another run.",
-      });
-    }
-    receipt = { success: true, transaction, network: config.requirements.network };
-  }
-
+  const settlement = await settlePayment(config, payment).catch(() => null);
+  const transaction = typeof settlement?.transaction === "string" && settlement.transaction.length <= 256
+    ? settlement.transaction : null;
+  const confirmed = settlement?.success === true && transaction && settlement.network === network;
   try {
-    return await save(score, receipt);
-  } catch (error) {
-    return unavailable(error);
+    await recordSettlement(run.id, confirmed ? "settled" : "unconfirmed", transaction || null, network);
+  } catch {
+    return unconfirmedPayment();
   }
+  if (!confirmed || !transaction) return unconfirmedPayment();
+  return saveScore(score, { success: true, transaction, network });
 }

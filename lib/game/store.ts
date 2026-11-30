@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import type { Database, Tables } from "../supabase/database.types";
+import type { Database, Json, Tables } from "../supabase/database.types";
 
 type Score = Tables<"game_scores">;
 export type SaveScoreInput = {
@@ -64,45 +64,39 @@ export async function fetchLeaderboard(date: string) {
   return rows.slice(0, 50).map(scoreResponse);
 }
 
-type Settlement = {
-  state: "pending" | "settled" | "unconfirmed";
-  transaction: string | null;
-  network: string;
-  score: SaveScoreInput;
-};
 
-export async function readSettlement(runId: string): Promise<Partial<Settlement> | null> {
-  const { data, error } = await database().from("game_used_runs").select("settlement_receipt").eq("run_id", runId).maybeSingle();
-  if (error) throw error;
-  // Legacy receipts have no score snapshot and are never eligible for automatic recovery.
-  return (data?.settlement_receipt ?? null) as Partial<Settlement> | null;
-}
-
-export async function claimRun(runId: string, score?: SaveScoreInput, network?: string): Promise<boolean> {
-  const client = database();
-  const { data, error } = score && network
-    ? await client.rpc("claim_paid_game_run", { p_run_id: runId, p_score: { ...score }, p_network: network })
-    : await client.rpc("claim_game_run", { p_run_id: runId });
+export async function claimPaidRun(score: SaveScoreInput, paymentRef: Json) {
+  const { data, error } = await database().rpc("claim_game_payment", {
+    p_run_id: score.runId, p_score: score, p_payment_ref: paymentRef,
+  });
   if (error) throw error;
   return data;
 }
 
-export async function releaseRejectedRun(runId: string) {
-  const { data, error } = await database().rpc("finish_paid_game_run", {
-    p_run_id: runId, p_state: "rejected", p_transaction: null,
-  });
-  if (error || !data) throw error ?? new Error("Run not released");
+type PaidRun = {
+  state: "pending" | "unconfirmed" | "settled";
+  score: SaveScoreInput;
+  transaction?: string;
+  network?: string;
+};
+
+export async function readPaidRun(runId: string) {
+  const { data, error } = await database().from("game_used_runs").select("settlement_receipt").eq("run_id", runId).maybeSingle();
+  if (error) throw error;
+  return data?.settlement_receipt as PaidRun | null ?? null;
 }
 
 export async function recordSettlement(runId: string, state: "settled" | "unconfirmed", transaction: string | null, network: string) {
-  const { data, error } = await database().rpc("finish_paid_game_run", {
-    p_run_id: runId, p_state: state, p_transaction: transaction, p_network: network,
+  const client = database();
+  const { data, error } = await client.rpc("record_game_payment", {
+    p_run_id: runId, p_receipt: { state, transaction, network },
   });
-  if (error || !data) throw error ?? new Error("Settlement receipt not saved");
+  if (error) throw error;
+  if (!data) throw new Error("Settlement receipt not saved");
 }
 
-export async function storeBestScore(score: SaveScoreInput) {
-  const { data, error } = await database().rpc("save_game_best_score", {
+async function saveScore(score: SaveScoreInput, rpc: "save_game_best_score" | "claim_and_save_free_game_score") {
+  const { data, error } = await database().rpc(rpc, {
     p_run_id: score.runId,
     p_date: score.date,
     p_normalized_nickname: score.normalizedNickname,
@@ -111,5 +105,8 @@ export async function storeBestScore(score: SaveScoreInput) {
     p_elapsed_ms: score.elapsedMs,
   });
   if (error) throw error;
-  return scoreResponse(data);
+  return data?.date ? scoreResponse(data) : null;
 }
+
+export const storeBestScore = (score: SaveScoreInput) => saveScore(score, "save_game_best_score");
+export const storeFreeScore = (score: SaveScoreInput) => saveScore(score, "claim_and_save_free_game_score");

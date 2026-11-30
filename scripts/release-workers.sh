@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cf=./node_modules/.bin/cf
+worker=lucashanson-portfolio-trial-20261128
+site=https://www.lucashanson.dk
+config=.cloudflare/output/v1/workers/default/worker.config.json
+test "$(jq -er .name "$config")" = "$worker"
+active() {
+  "$cf" workers deployments list --worker "$worker" --quiet |
+    jq -er '.deployments[0].versions | select(length==1 and .[0].percentage==100) | .[0].version_id'
+}
+version() { "$cf" workers versions get "$1" --worker "$worker" --quiet; }
+current_main() { test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"; }
+promote() {
+  "$cf" workers deployments create --worker "$worker" --strategy percentage \
+    --versions "$(jq -cn --arg id "$1" '[{version_id:$id,percentage:100}]')" --quiet |
+    jq -er '.id'
+}
+shape() {
+  jq -ce '[.bindings[] | {name,type,value:(if .type=="plain_text" then .text elif .type=="json" then .json else null end)}] | sort_by(.name)'
+}
+smoke() {
+  curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
+    curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1
+  local path
+  for path in radar stocks weather; do
+    test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/api/admin/$path")" = 401 || return 1
+  done
+  curl -fsS --max-time 15 "$site/api/og?title=Release%20${GITHUB_SHA:0:7}" -o "$tmp/og.png" &&
+    python3 -c 'import sys; assert open(sys.argv[1], "rb").read(8) == b"\x89PNG\r\n\x1a\n"' "$tmp/og.png" &&
+    python3 scripts/verify-game-play.py "$site"
+}
+current_main
+"$cf" workers get --worker "$worker" --quiet | jq -e '.subdomain.previews_enabled == false' >/dev/null || {
+  echo 'Disable public version preview URLs on the production Worker before auto-deploy.' >&2
+  exit 1
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+previous=$(active)
+version "$previous" > "$tmp/previous.json"
+# Only known binding kinds can be copied or inherited by the pinned uploader.
+jq -e 'all(.bindings[]; .type=="plain_text" or .type=="secret_text" or .type=="assets")' "$tmp/previous.json" >/dev/null
+jq -e '(.bindings | map(select(.type=="secret_text")|.name)) as $s | ["CLOUDFLARE_TURNSTILE_SECRET_KEY","GAME_RUN_SECRET","GAME_VALIDATOR_KEY","SUPABASE_SECRET_KEY"] - $s == []' "$tmp/previous.json" >/dev/null
+jq --slurpfile previous "$tmp/previous.json" '.env += ($previous[0].bindings | map(select(.type=="plain_text") | {key:.name,value:{type:"text",value:.text}}) | from_entries)' "$config" > "$tmp/config.json"
+cp "$tmp/config.json" "$config"
+message="GitHub Actions ${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
+"$cf" workers versions create --prebuilt --tag "$GITHUB_SHA" --message "$message" > "$tmp/upload.log" 2>&1 || {
+  echo 'Cloudflare refused the candidate upload. Production traffic was not changed.' >&2
+  exit 1
+}
+next=$("$cf" workers versions list --worker "$worker" --quiet |
+  jq -er --arg m "$message" --arg sha "$GITHUB_SHA" 'map(select(.annotations["workers/message"]==$m and .annotations["workers/tag"]==$sha)) | select(length==1) | .[0].id')
+test "$(version "$next" | shape)" = "$(shape < "$tmp/previous.json")"
+test "$(active)" = "$previous"
+current_main
+promote "$next"
+for attempt in 1 2 3; do
+  if [[ $(active) == "$next" ]] && smoke; then
+    test "$(active)" = "$next"
+    printf 'Live: %s\nPrevious: %s\n' "$next" "$previous"
+    exit 0
+  fi
+  sleep 4
+done
+# Do not overwrite an intervening deployment by another operator.
+test "$(active)" = "$next"
+promote "$previous"
+test "$(active)" = "$previous"
+printf 'Live checks failed. Rolled back to %s\n' "$previous" >&2
+exit 1

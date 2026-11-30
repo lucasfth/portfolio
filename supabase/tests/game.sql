@@ -1,4 +1,13 @@
 begin;
+do $$ begin
+  assert not exists (
+    select 1 from (values ('anon'), ('authenticated'), ('service_role')) as roles(role_name)
+    cross join (values ('public.claim_paid_game_run(text,jsonb,text)'),
+      ('public.finish_paid_game_run(text,text,text,text)'), ('public.release_rejected_game_run(text)'),
+      ('public.record_game_settlement(text,jsonb)')) as rpcs(signature)
+    where has_function_privilege(role_name, signature, 'EXECUTE')
+  ), 'retired payment RPCs must be inaccessible to application roles';
+end $$;
 set local role service_role;
 do $$
 declare

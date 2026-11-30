@@ -93,13 +93,11 @@ export type Database = {
     }
     Functions: {
       claim_game_run: { Args: { p_run_id: string }; Returns: boolean }
-      claim_paid_game_run: { Args: { p_run_id: string; p_score: Json; p_network: string }; Returns: boolean }
+
       claim_game_payment: { Args: { p_run_id: string; p_score: Json; p_payment_ref: Json }; Returns: boolean }
       record_game_payment: { Args: { p_run_id: string; p_receipt: Json }; Returns: boolean }
       claim_and_save_free_game_score: Database["public"]["Functions"]["save_game_best_score"]
-      finish_paid_game_run: { Args: { p_run_id: string; p_state: string; p_transaction: string | null; p_network?: string }; Returns: boolean }
-      release_rejected_game_run: { Args: { p_run_id: string }; Returns: boolean }
-      record_game_settlement: { Args: { p_run_id: string; p_receipt: Json }; Returns: boolean }
+
       record_visit:
         | {
             Args: {

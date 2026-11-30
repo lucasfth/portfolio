@@ -75,9 +75,9 @@ jobs:
       - name: Deploy and verify the current main revision
         env:
           GH_TOKEN: ${{ github.token }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PORTFOLIO_CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          : "${CLOUDFLARE_API_TOKEN:?Set the upload token in the Production environment}"
+          : "${CLOUDFLARE_API_TOKEN:?Set PORTFOLIO_CLOUDFLARE_DEPLOY_TOKEN in the Production environment}"
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the Cloudflare account ID}"
           bash scripts/release-workers.sh

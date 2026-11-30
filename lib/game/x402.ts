@@ -112,7 +112,13 @@ async function callFacilitator(
     body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements: config.requirements }),
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw new Error(`facilitator ${path} returned ${response.status}`);
+  if (!response.ok) {
+    if (path === "/settle" && [400, 402].includes(response.status)) {
+      const rejection = await response.json();
+      if (rejection?.success === false) return rejection;
+    }
+    throw new Error(`facilitator ${path} returned ${response.status}`);
+  }
   return response.json();
 }
 
@@ -131,13 +137,13 @@ export function settlePayment(config: X402Config, payload: unknown, fetcher: typ
 export function isSameOriginBrowser(request: Request): boolean {
   const site = request.headers.get("sec-fetch-site");
   const mode = request.headers.get("sec-fetch-mode");
-  const origin = request.headers.get("origin");
+  const origin = URL.parse(request.headers.get("origin") ?? "");
   const userAgent = request.headers.get("user-agent") || "";
   return (
     site === "same-origin" &&
     mode === "cors" &&
-    !!origin &&
-    new URL(origin).host === (request.headers.get("x-forwarded-host") || request.headers.get("host") || new URL(request.url).host) &&
+    origin?.protocol === "https:" &&
+    origin.host === (request.headers.get("x-forwarded-host") || request.headers.get("host") || new URL(request.url).host) &&
     /Mozilla\//u.test(userAgent) &&
     !/bot|crawl|spider|headless|python|curl|node|axios|undici|agent|gpt|claude|anthropic|openai|perplexity/iu.test(userAgent)
   );

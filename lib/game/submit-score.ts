@@ -1,5 +1,5 @@
 import { revalidateTag } from "next/cache";
-import { claimRun, fetchLeaderboard, isSetupError, storeBestScore } from "@/lib/game/store";
+import { claimRun, fetchLeaderboard, isSetupError, recordSettlement, releaseRejectedRun, storeBestScore } from "@/lib/game/store";
 import { checkSentence, normalizeNickname } from "@/lib/game/check";
 import { getUtcDate } from "@/lib/game/challenge";
 import { checkHuman } from "@/lib/game/human";
@@ -42,6 +42,8 @@ type ScoreRouteDependencies = {
   verifyPayment: typeof verifyPayment;
   settlePayment: typeof settlePayment;
   claimRun: typeof claimRun;
+  releaseRejectedRun: typeof releaseRejectedRun;
+  recordSettlement: typeof recordSettlement;
   storeBestScore: typeof storeBestScore;
   fetchLeaderboard: typeof fetchLeaderboard;
   checkGrammar: typeof checkGrammar;
@@ -51,12 +53,12 @@ type ScoreRouteDependencies = {
 
 const productionDependencies: ScoreRouteDependencies = {
   getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-  claimRun, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag,
+  claimRun, releaseRejectedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag,
 };
 
 export async function submitScore(request: Request, dependencies: ScoreRouteDependencies = productionDependencies) {
   const { getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-    claimRun, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag } = dependencies;
+    claimRun, releaseRejectedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag } = dependencies;
   const secret = getRunSecret();
   if (!secret) return fail(503, "game_unavailable", { message: "The game server is not set up yet." });
 
@@ -121,10 +123,27 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   let settlement: Record<string, any> | null = null;
   if (payment && config) {
     settlement = await settlePayment(config, payment).catch(() => null);
-    if (!settlement?.success) {
+    if (settlement?.success === false && settlement.transaction === "" &&
+        settlement.network === config.requirements.network &&
+        ["insufficient_funds", "invalid_payload", "invalid_payment_requirements"].includes(settlement.errorReason)) {
+      try {
+        await releaseRejectedRun(run.id);
+      } catch (error) {
+        return unavailable(error);
+      }
+      return paymentRequired(request.url, config, settlement.errorReason);
+    }
+    const transaction = typeof settlement?.transaction === "string" ? settlement.transaction : null;
+    const confirmed = settlement?.success === true && Boolean(transaction) && settlement.network === config.requirements.network;
+    try {
+      await recordSettlement(run.id, confirmed ? "settled" : "unconfirmed", transaction, config.requirements.network);
+    } catch {
+      return fail(502, "settlement_not_recorded", { message: "No score was saved. Check the payment before retrying." });
+    }
+    if (!confirmed) {
       // A transport failure cannot tell us whether settlement committed. Keep the
       // claim rather than allowing a second charge for this run. Reconciliation
-      // needs a durable settlement receipt before automatic retries are safe.
+      // must establish the transaction outcome before a retry is safe.
       return fail(502, "settlement_unconfirmed", {
         message: "Settlement could not be confirmed and no score was saved. Check the payment before starting another run.",
       });

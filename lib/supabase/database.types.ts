@@ -92,6 +92,8 @@ export type Database = {
     }
     Functions: {
       claim_game_run: { Args: { p_run_id: string }; Returns: boolean }
+      release_rejected_game_run: { Args: { p_run_id: string }; Returns: boolean }
+      record_game_settlement: { Args: { p_run_id: string; p_receipt: Json }; Returns: boolean }
       record_visit:
         | {
             Args: {

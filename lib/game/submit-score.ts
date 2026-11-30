@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { claimPaidRun, fetchLeaderboard, isSetupError, readPaidRun, recordSettlement, storeBestScore, storeFreeScore, type SaveScoreInput } from "@/lib/game/store";
+import { claimPaidRun, fetchLeaderboard, hasUsedRun, isSetupError, readPaidRun, recordSettlement, storeBestScore, storeFreeScore, type SaveScoreInput } from "@/lib/game/store";
 import { checkSentence, normalizeNickname } from "@/lib/game/check";
 import { getUtcDate } from "@/lib/game/challenge";
 import { checkHuman } from "@/lib/game/human";
@@ -44,6 +44,7 @@ type ScoreRouteDependencies = {
   storeFreeScore: typeof storeFreeScore;
   claimPaidRun: typeof claimPaidRun;
   readPaidRun: typeof readPaidRun;
+  hasUsedRun: typeof hasUsedRun;
   recordSettlement: typeof recordSettlement;
   storeBestScore: typeof storeBestScore;
   fetchLeaderboard: typeof fetchLeaderboard;
@@ -53,7 +54,7 @@ type ScoreRouteDependencies = {
 
 const productionDependencies: ScoreRouteDependencies = {
   getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-  storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings,
+  storeFreeScore, claimPaidRun, readPaidRun, hasUsedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings,
 };
 
 function unconfirmedPayment() {
@@ -64,7 +65,7 @@ function unconfirmedPayment() {
 
 export async function submitScore(request: Request, dependencies: ScoreRouteDependencies = productionDependencies) {
   const { getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-    storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings } = dependencies;
+    storeFreeScore, claimPaidRun, readPaidRun, hasUsedRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings } = dependencies;
   const secret = getRunSecret();
   if (!secret) return fail(503, "game_unavailable", { message: "The game server is not set up yet." });
 
@@ -122,9 +123,10 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   // are inert; only injected test configurations can exercise them.
   const config = readX402Config();
   try {
-    const receipt = await readPaidRun(run.id);
+    if (!config && await hasUsedRun(run.id)) return fail(409, "run_already_submitted");
+    const receipt = config ? await readPaidRun(run.id) : null;
     if (receipt) {
-      if (!config || !signatureHash || receipt.paymentRef?.signatureHash !== signatureHash) return fail(409, "run_already_submitted");
+      if (!signatureHash || receipt.paymentRef?.signatureHash !== signatureHash) return fail(409, "run_already_submitted");
       if (receipt.state !== "settled" || receipt.score?.runId !== run.id || !receipt.transaction || !receipt.network) return unconfirmedPayment();
       return saveScore(receipt.score, { success: true, transaction: receipt.transaction, network: receipt.network });
     }
@@ -172,12 +174,12 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   }
 
   const misspelled = await findMisspellings(input.sentence as string).catch(() => null);
-  if (!misspelled) return fail(503, "game_validation_unavailable");
+  if (!misspelled) return fail(503, "game_validation_unavailable", { message: "Sentence validation is unavailable. Retry after completing a fresh browser check." });
   if (misspelled.length > 0) {
     return fail(422, "misspelled_words", { misspelled, message: `Use real English words. Not recognised: ${misspelled.join(", ")}.` });
   }
   const grammar = await checkGrammar(input.sentence as string).catch(() => null);
-  if (!grammar) return fail(503, "game_validation_unavailable");
+  if (!grammar) return fail(503, "game_validation_unavailable", { message: "Sentence validation is unavailable. Retry after completing a fresh browser check." });
   if (!grammar.ok) {
     return fail(422, "not_a_sentence", { message: NOT_A_SENTENCE_MESSAGE });
   }

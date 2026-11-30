@@ -61,7 +61,13 @@ message="GitHub Actions ${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
 }
 next=$("$cf" workers versions list --worker "$worker" --quiet |
   jq -er --arg m "$message" --arg sha "$GITHUB_SHA" 'map(select(.annotations["workers/message"]==$m and .annotations["workers/tag"]==$sha)) | select(length==1) | .[0].id')
-test "$(version "$next" | shape)" = "$(shape < "$tmp/previous.json")"
+version "$next" > "$tmp/candidate.json"
+secret_names() { jq -ce '[.bindings[] | select(.type=="secret_text") | .name] | sort'; }
+if [[ $(secret_names < "$tmp/candidate.json") != "$(secret_names < "$tmp/previous.json")" ]]; then
+  echo 'Candidate did not inherit the active version’s secret names. Production traffic was not changed.' >&2
+  exit 1
+fi
+test "$(shape < "$tmp/candidate.json")" = "$(shape < "$tmp/previous.json")"
 test "$(active)" = "$previous"
 baseline_game_status=0
 python3 scripts/verify-game-play.py "$site" || baseline_game_status=$?
@@ -83,8 +89,17 @@ for attempt in 1 2 3; do
   sleep 4
 done
 # Do not overwrite an intervening deployment by another operator.
-test "$(active)" = "$next"
-promote "$previous"
-test "$(active)" = "$previous"
+if ! observed=$(active); then
+  echo 'Live checks failed and the active Worker could not be identified as a single 100% version. No rollback attempted; inspect Cloudflare deployment history.' >&2
+  exit 1
+fi
+if [[ $observed != "$next" ]]; then
+  printf 'Live checks failed and active Worker changed to %s. No rollback attempted.\n' "$observed" >&2
+  exit 1
+fi
+if ! promote "$previous" || ! observed=$(active) || [[ $observed != "$previous" ]]; then
+  echo 'Live checks failed and rollback could not be verified. Inspect Cloudflare deployment history immediately.' >&2
+  exit 1
+fi
 printf 'Live checks failed. Rolled back to %s\n' "$previous" >&2
 exit 1

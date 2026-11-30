@@ -73,9 +73,8 @@ export default defineConfig({
       name: "portfolio-worker-og",
       transform(code, id) {
         if (!id.endsWith("/app/api/og/route.tsx")) return;
-        const workerOg = replaceRequired(code, 'from "@vercel/og"', 'from "@cf-wasm/og/workerd"', id);
         return `import { env as workerEnv } from "cloudflare:workers";\n` +
-          replaceRequired(workerOg, 'return fetch(url, { redirect: "error" });', 'return workerEnv.ASSETS.fetch(new Request(url));', id);
+          replaceRequired(code, 'return fetch(url, { redirect: "error" });', 'return workerEnv.ASSETS.fetch(new Request(url));', id);
       },
     },
     {

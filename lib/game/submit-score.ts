@@ -89,30 +89,36 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     ? createHash("sha256").update(signature).digest("hex") : null;
 
   async function saveScore(score: SaveScoreInput, settlement?: { success: true; transaction: string; network: string }) {
+    let saved;
     try {
-      const saved = settlement ? await storeBestScore(score) : await storeFreeScore(score);
+      saved = settlement ? await storeBestScore(score) : await storeFreeScore(score);
       if (!saved) {
         if (!settlement) return fail(409, "run_already_submitted");
         throw new Error("Paid score not saved");
       }
-      revalidateTag(`game-leaderboard-${score.date}`, { expire: 0 });
-      const scores = await fetchLeaderboard(score.date);
-      const rankIndex = scores.findIndex(({ normalizedNickname }) => normalizedNickname === score.normalizedNickname);
-      return Response.json({
-        date: score.date,
-        score: {
-          displayNickname: saved.displayNickname, level: saved.level, elapsedMs: saved.elapsedMs,
-          rank: rankIndex === -1 ? null : rankIndex + 1,
-        },
-      }, { headers: {
-        ...HEADERS,
-        ...(settlement ? { "PAYMENT-RESPONSE": Buffer.from(JSON.stringify(settlement)).toString("base64") } : {}),
-      } });
     } catch (error) {
       return settlement ? fail(503, "paid_score_pending", {
         message: "Payment confirmed. Retry the same run with the original PAYMENT-SIGNATURE, not a new payment, to finish saving your score.",
       }) : unavailable(error);
     }
+
+    // The score is already committed. Failure to refresh or read rank must not request a retry.
+    let rank: number | null = null;
+    try {
+      revalidateTag(`game-leaderboard-${score.date}`, { expire: 0 });
+      const scores = await fetchLeaderboard(score.date);
+      const index = scores.findIndex(({ normalizedNickname }) => normalizedNickname === score.normalizedNickname);
+      if (index >= 0) rank = index + 1;
+    } catch {
+      // Rank is optional; the saved score and any payment confirmation are not.
+    }
+    return Response.json({
+      date: score.date,
+      score: { displayNickname: saved.displayNickname, level: saved.level, elapsedMs: saved.elapsedMs, rank },
+    }, { headers: {
+      ...HEADERS,
+      ...(settlement ? { "PAYMENT-RESPONSE": Buffer.from(JSON.stringify(settlement)).toString("base64") } : {}),
+    } });
   }
 
   try {

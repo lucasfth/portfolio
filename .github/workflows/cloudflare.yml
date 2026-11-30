@@ -23,7 +23,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run typecheck && npm run test:sitemap && npm run test:game
+      - run: |
+          npm run typecheck
+          npm run test:sitemap
+          npm run test:game
+          npm run test:search
+          npm run test:bitcoin
+          npm run test:radar
+          npm run test:radar:admin-fallback
+          npm run test:radar:publisher
       - name: Build and verify the Workers artifact
         env:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}

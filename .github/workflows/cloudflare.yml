@@ -87,7 +87,13 @@ jobs:
           DATABASE_URL: postgresql://portfolio_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/portfolio_test
         run: |
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role bypassrls;'
-          for migration in supabase/migrations/*game*.sql; do
+          for file in \
+            20261016074632_game.sql \
+            20261016082130_unicode_nicknames.sql \
+            20261130093033_game_settlement.sql \
+            20261130101458_game_settlement_recovery.sql \
+            20261130111712_game_payment_authorizations.sql; do
+            migration="supabase/migrations/$file"
             psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
           done
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/operations/retire_legacy_game_payment_rpcs.sql

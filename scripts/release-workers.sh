@@ -51,7 +51,7 @@ trap 'rm -rf "$tmp"' EXIT
 previous=$(active)
 version "$previous" > "$tmp/previous.json"
 # Only known binding kinds can be copied or inherited by the pinned uploader.
-jq -e 'all(.bindings[]; .type=="plain_text" or .type=="secret_text" or .type=="assets")' "$tmp/previous.json" >/dev/null
+jq -e 'all(.bindings[]; .type=="plain_text" or .type=="secret_text" or .type=="assets" or (.name=="GAME_RATE_LIMIT" and .type=="ratelimit"))' "$tmp/previous.json" >/dev/null
 jq -e '(.bindings | map(select(.type=="secret_text")|.name)) as $s | ["CLOUDFLARE_TURNSTILE_SECRET_KEY","GAME_RUN_SECRET","GAME_VALIDATOR_KEY","SUPABASE_SECRET_KEY"] - $s == []' "$tmp/previous.json" >/dev/null
 jq --slurpfile previous "$tmp/previous.json" '.env += ($previous[0].bindings | map(select(.type=="plain_text") | {key:.name,value:{type:"text",value:.text}}) | from_entries)' "$config" > "$tmp/config.json"
 cp "$tmp/config.json" "$config"
@@ -68,7 +68,9 @@ if [[ $(secret_names < "$tmp/candidate.json") != "$(secret_names < "$tmp/previou
   echo 'Candidate did not inherit the active version’s secret names. Production traffic was not changed.' >&2
   exit 1
 fi
-test "$(shape < "$tmp/candidate.json")" = "$(shape < "$tmp/previous.json")"
+without_limiter() { jq -ce '.bindings |= map(select(.name != "GAME_RATE_LIMIT"))' | shape; }
+jq -e 'any(.bindings[]; .name=="GAME_RATE_LIMIT" and .type=="ratelimit")' "$tmp/candidate.json" >/dev/null
+test "$(without_limiter < "$tmp/candidate.json")" = "$(without_limiter < "$tmp/previous.json")"
 test "$(active)" = "$previous"
 baseline_game_status=0
 python3 scripts/verify-game-play.py "$site" || baseline_game_status=$?

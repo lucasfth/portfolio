@@ -15,6 +15,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      GAME_RATE_LIMIT: bindings.rateLimit({ namespace: "27101", simple: { limit: 30, period: 10 } }),
     },
   }),
 });

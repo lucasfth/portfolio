@@ -1,5 +1,7 @@
 # Migration Summary: CRA to Next.js with Bun 1.3
 
+> Historical record: this describes an earlier migration, not the current setup. See the [README](README.md) for the current stack and deployment instructions.
+
 ## Overview
 Successfully migrated the portfolio website from Create React App to Next.js 15 with Bun 1.3 runtime.
 

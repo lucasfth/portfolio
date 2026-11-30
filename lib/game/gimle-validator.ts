@@ -11,9 +11,8 @@ async function validate(kind: "spelling" | "grammar", sentence: string): Promise
     body: JSON.stringify({ kind, sentence }),
     redirect: "manual",
     signal: AbortSignal.timeout(5000),
-  }).catch((error: unknown) => {
-    console.error("Game validator transport failed", String(error));
-    throw error;
+  }).catch(() => {
+    throw new Error("Game validator transport failed");
   });
   if (!response.ok) console.error("Game validator upstream status", response.status);
   if (!response.ok) throw new Error(`Game validator unavailable (${response.status})`);

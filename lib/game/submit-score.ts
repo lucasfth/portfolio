@@ -122,7 +122,12 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   if (payment && config) {
     settlement = await settlePayment(config, payment).catch(() => null);
     if (!settlement?.success) {
-      return paymentRequired(request.url, config, settlement?.errorReason || "Settlement failed");
+      // A transport failure cannot tell us whether settlement committed. Keep the
+      // claim rather than allowing a second charge for this run. Reconciliation
+      // needs a durable settlement receipt before automatic retries are safe.
+      return fail(502, "settlement_unconfirmed", {
+        message: "Settlement could not be confirmed and no score was saved. Check the payment before starting another run.",
+      });
     }
   }
 

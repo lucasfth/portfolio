@@ -10,6 +10,12 @@ import { listMarkdownFiles, readMarkdownFile } from "./lib/content-files";
 process.env.CLOUDFLARE = "1";
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
+function replaceRequired(code: string, target: string | RegExp, replacement: string, id: string) {
+  const transformed = code.replace(target, replacement);
+  if (transformed === code) throw new Error(`Required Workers transform no longer matches: ${id}`);
+  return transformed;
+}
+
 export default defineConfig({
   define: {
     "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(turnstileSiteKey),
@@ -37,19 +43,19 @@ export default defineConfig({
       name: "portfolio-game-validator",
       transform(code, id) {
         if (id.endsWith("/lib/game/gimle-validator.ts")) {
-          return 'import { env } from "cloudflare:workers";\n' + code.replace('process.env.GAME_VALIDATOR_KEY', 'env.GAME_VALIDATOR_KEY');
+          return 'import { env } from "cloudflare:workers";\n' + replaceRequired(code, 'process.env.GAME_VALIDATOR_KEY', 'env.GAME_VALIDATOR_KEY', id);
         }
         if (!id.endsWith("/app/api/game/play/route.ts") && !id.endsWith("/lib/game/submit-score.ts")) return;
-        return code.replace(/from "@\/lib\/game\/(sentence|spelling)"/g, 'from "@/lib/game/gimle-validator"');
+        return replaceRequired(code, /from "@\/lib\/game\/(sentence|spelling)"/g, 'from "@/lib/game/gimle-validator"', id);
       },
     },
     {
       name: "portfolio-worker-og",
       transform(code, id) {
         if (!id.endsWith("/app/api/og/route.tsx")) return;
-        return `import { env as workerEnv } from "cloudflare:workers";\n` + code
-          .replace('from "@vercel/og"', 'from "@cf-wasm/og/workerd"')
-          .replace('return fetch(url);', 'return workerEnv.ASSETS.fetch(new Request(url));');
+        const workerOg = replaceRequired(code, 'from "@vercel/og"', 'from "@cf-wasm/og/workerd"', id);
+        return `import { env as workerEnv } from "cloudflare:workers";\n` +
+          replaceRequired(workerOg, 'return fetch(url);', 'return workerEnv.ASSETS.fetch(new Request(url));', id);
       },
     },
     {
@@ -60,7 +66,7 @@ export default defineConfig({
       },
     },
     // Serve immutable pages without running the full Markdown renderer on the edge.
-  vinext({ prerender: true, cache: { cdn: staticAssetsAdapter() } }),
+    vinext({ prerender: true, cache: { cdn: staticAssetsAdapter() } }),
     cloudflare({
       viteEnvironment: {
         name: "rsc",

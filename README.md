@@ -49,7 +49,21 @@ npm run test:bitcoin
 npm run test:search
 ```
 
-The [Cloudflare workflow](.github/workflows/cloudflare.yml) builds and checks pull requests without deploying them. Production deployment from `main` is opt-in: set the repository variables `CLOUDFLARE_ACCOUNT_ID`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public widget key), and `CLOUDFLARE_AUTODEPLOY=true`, and configure a Workers deployment token as `CLOUDFLARE_API_TOKEN` in the GitHub `Production` environment. Leave auto-deploy off until preview acceptance and the game SQL migrations are complete. Builds never apply database migrations. The deployment targets the existing Worker; it does not modify the Pages project or DNS. To pause, unset `CLOUDFLARE_AUTODEPLOY`; use Cloudflare's deployment history to roll back the Worker if needed.
+### Cloudflare version uploads
+
+The [Cloudflare workflow](.github/workflows/cloudflare.yml) builds and checks pull requests without uploading anything to Cloudflare. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (a publishable key or legacy `anon` JWT), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as GitHub repository variables. Only these public values are compiled into the browser code. Builds without them still work, but the admin browser client or human score verification is unavailable. Never set a service-role key or any runtime credential in these build inputs.
+
+On `main`, `CLOUDFLARE_UPLOAD_VERSION=true` opts in to **uploading an inactive version only**. It also requires all three public build inputs, `CLOUDFLARE_ACCOUNT_ID` as a repository variable, and an upload token as `CLOUDFLARE_API_TOKEN` in the GitHub `Production` environment. Leave the opt-in off until version preview URLs on the target Worker are disabled or access-controlled: an upload can otherwise yield a version preview URL. The old `CLOUDFLARE_AUTODEPLOY` setting has no effect. The workflow does not promote a version, change traffic or routes, or apply SQL migrations.
+
+**Promotion is disabled in CI.** Before any separately approved activation, record the exact uploaded version ID and check its effective binding inventory (names and types only, never values). An upload or dry run is not that check. The pinned `cf` uploader requests secret inheritance, but dashboard-managed plain/JSON vars are not preserved by default. If the exact inventory is unavailable, a required binding is missing or has the wrong type, or paid entries would be enabled, do not promote.
+
+| Expected type | Bindings |
+| --- | --- |
+| `assets` | `ASSETS` |
+| `plain_text` or `secret_text`, matching the intended configuration | `SUPABASE_URL`; also preserve `BITCOIN_ZPUB` and intentional overrides such as `RADAR_PUBLICATION_SOURCE` and `GITHUB_ADMIN_SCOPE` |
+| `secret_text` | `SUPABASE_SECRET_KEY`, `GAME_RUN_SECRET`, `GAME_VALIDATOR_KEY`, `CLOUDFLARE_TURNSTILE_SECRET_KEY`, `RADAR_PUBLISH_TOKEN`, `FLEET_PRODUCER_GIMLE_TOKEN`, `FLEET_PRODUCER_MACBOOK_TOKEN`, `GITHUB_ADMIN_TOKEN`; `RADAR_SUPABASE_SERVICE_ROLE_KEY` if using a separate Radar writer key |
+
+Keep `X402_PAY_TO` absent so paid entries stay off. Compare the inventory with the known-good version and explicitly account for any other intentional runtime bindings. Before cutover, verify both score-settlement migrations, real Worker sentence validation, and populated public and authenticated private routes. Record the known-good version and its bindings; rollback uses Cloudflare deployment history, then checks the restored version and effective bindings. Do not reverse the additive migrations or discard receipts during rollback.
 
 For a manual preview with no production bindings:
 
@@ -100,7 +114,7 @@ Server-side environment variables (never `NEXT_PUBLIC_`):
 
 - `GAME_RUN_SECRET`: at least 32 random characters. Signs run tokens. Without it the game API returns 503.
 - `CLOUDFLARE_TURNSTILE_SECRET_KEY` and `GAME_VALIDATOR_KEY`: Worker secrets for Turnstile verification and the sentence validator, respectively. Do not copy production secrets into the public preview.
-- `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server-only Supabase project URL and secret key used by the game persistence adapter. Configure both as Vercel project environment variables for each required environment; use an uncommitted `.env.local` for local development. Never expose either as `NEXT_PUBLIC_` or commit credentials. The dedicated project is `jkelrfwaikcxughpsbqx` in `eu-west-3`; do not use the unrelated Rosbet project. Supabase CLI OAuth is separate from MCP access; authenticate the CLI interactively and never put CLI tokens in code.
+- `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: runtime settings for the game persistence adapter. Use the Worker bindings listed above on Cloudflare, project environment variables on Vercel, or an uncommitted `.env.local` for local development. The browser may get the same project URL as `NEXT_PUBLIC_SUPABASE_URL`, but only with the public key; never expose `SUPABASE_SECRET_KEY` as `NEXT_PUBLIC_` or commit credentials. The dedicated project is `jkelrfwaikcxughpsbqx` in `eu-west-3`; do not use the unrelated Rosbet project. Supabase CLI OAuth is separate from MCP access; authenticate the CLI interactively and never put CLI tokens in code.
 - `X402_PAY_TO`: a Base address that receives USDC. It enables paid agent entries; without it they are closed and the 402 lists no payment options. x402 does not settle on-chain Bitcoin, so `BITCOIN_ZPUB` cannot be reused here. Optional: `X402_FACILITATOR_URL` (default PayAI, `https://facilitator.payai.network`, no API key), `X402_NETWORK` (default `eip155:8453`), `X402_ASSET` (default Base USDC), `X402_AMOUNT` (default `100000`, 0.10 USDC), `X402_FACILITATOR_AUTH`.
 
 ### Supabase schema and types

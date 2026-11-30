@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../supabase/database.types";
@@ -20,8 +21,8 @@ export type StatsOverview = {
 const NOT_CONFIGURED = "Portfolio stats are not configured.";
 
 function database() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const url = runtimeEnv("SUPABASE_URL");
+  const key = runtimeEnv("SUPABASE_SECRET_KEY");
   if (!url || !key) throw new Error(`${NOT_CONFIGURED} Set SUPABASE_URL and SUPABASE_SECRET_KEY.`);
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

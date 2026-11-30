@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { runtimeEnv } from "../runtime-env";
 
 /** A run is signed by the server, so clients cannot invent progress or timings. */
 export interface RunState {
@@ -16,7 +17,7 @@ function mac(body: string, secret: string): string {
 }
 
 export function getRunSecret(): string | null {
-  const secret = process.env.GAME_RUN_SECRET;
+  const secret = runtimeEnv("GAME_RUN_SECRET");
   return secret && secret.length >= 32 ? secret : null;
 }
 

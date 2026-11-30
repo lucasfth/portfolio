@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isSameOriginBrowser } from "./x402";
+import { runtimeEnv } from "../runtime-env";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TURNSTILE_HOSTS = new Set(["lucashanson.dk", "www.lucashanson.dk"]);
@@ -48,7 +49,7 @@ export type HumanCheck = "human" | "not_human" | "unavailable";
  * challenge, verified server-side, plus Deep Analysis when enabled in the project.
  * On Cloudflare Workers, the submitted Turnstile token must pass Siteverify with
  * matching request hostname and `game_score` action. Missing or failed verification
- * fails closed. Verified bots such as signed AI agents are not human, so they pay.
+ * fails closed. Verified bots such as signed AI agents are not human.
  */
 export async function checkHuman(request: Request): Promise<HumanCheck> {
   if (!isSameOriginBrowser(request)) return "not_human";
@@ -65,7 +66,7 @@ export async function checkHuman(request: Request): Promise<HumanCheck> {
   if (!token || token.length > 2048) return "not_human";
   const host = new URL(request.url).hostname;
   if (!TURNSTILE_HOSTS.has(host)) return "not_human";
-  const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
+  const secret = runtimeEnv("CLOUDFLARE_TURNSTILE_SECRET_KEY");
   if (!secret) return "unavailable";
   try {
     return (await verifyTurnstile(request, token, secret, fetch, host, true)) ? "human" : "not_human";

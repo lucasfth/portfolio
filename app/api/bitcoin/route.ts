@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import { getBitcoinReceiveAddress } from "@/lib/bitcoin";
 
 export const runtime = "nodejs";
@@ -10,7 +11,7 @@ const RESPONSE_HEADERS = {
 };
 
 export async function GET() {
-  const zpub = process.env.BITCOIN_ZPUB;
+  const zpub = runtimeEnv("BITCOIN_ZPUB");
   if (zpub) {
     try {
       const address = await getBitcoinReceiveAddress(zpub);

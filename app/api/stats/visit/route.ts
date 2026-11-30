@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import { dailyVisitHash, sanitizePath } from "@/lib/stats/identity";
 import { NextRequest } from "next/server";
 import { isStatsSetupError, recordVisit } from "@/lib/stats/store";
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
       referrerDomain: referrerDomain(request),
       region: sanitizeRegion(body.region),
       visitorKind: isAgent(request) ? "agent" : "human",
-      visitHash: dailyVisitHash(clientIp(request), process.env.SUPABASE_SECRET_KEY ?? ""),
+      visitHash: dailyVisitHash(clientIp(request), runtimeEnv("SUPABASE_SECRET_KEY") ?? ""),
     });
   } catch (error) {
     const detail = isStatsSetupError(error) ? "stats_unconfigured" : "stats_unavailable";

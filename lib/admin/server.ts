@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
@@ -6,8 +7,8 @@ import { ADMIN_EMAIL } from "@/lib/admin/config";
 let client: ReturnType<typeof createClient> | null = null;
 
 function serverClient() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const url = runtimeEnv("SUPABASE_URL");
+  const key = runtimeEnv("SUPABASE_SECRET_KEY");
   if (!url || !key) return null;
   if (!client) {
     client = createClient(url, key, {

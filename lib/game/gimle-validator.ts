@@ -1,9 +1,10 @@
 import type { SentenceVerdict } from "./sentence";
+import { runtimeEnv } from "../runtime-env";
 
 export const NOT_A_SENTENCE_MESSAGE = "Write a real English sentence. Word lists and scrambled word order do not count.";
 
 async function validate(kind: "spelling" | "grammar", sentence: string): Promise<unknown> {
-  const key = process.env.GAME_VALIDATOR_KEY;
+  const key = runtimeEnv("GAME_VALIDATOR_KEY");
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error("Game validator is not configured");
   const response = await fetch("https://gimle.tail3e4ba0.ts.net:10000/validate", {
     method: "POST",

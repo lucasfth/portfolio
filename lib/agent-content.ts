@@ -64,7 +64,7 @@ Questions? Email [contact@lucashanson.dk](mailto:contact@lucashanson.dk).`,
     description: "Source code, Markdown downloads and public content interfaces for Lucas Hanson's website.",
     body: `This site is built with Next.js. Its [source code](https://github.com/lucasfth/portfolio) is on GitHub, and the articles and project descriptions are written in Markdown.
 
-If you want to read the content in a script or connect an assistant, the options below are available. They provide public website content, not services from the projects featured here. Every interface below is open and requires no API key, account or authentication, and there is no separate sandbox environment — the public endpoints are the live service. Reading, search, the Markdown downloads, MCP and playing the game are free. The only paid action on the site is the optional x402 leaderboard entry made by a non-browser agent who clears the game and does not pass the site's browser bot check, as documented in the game guide.
+If you want to read the content in a script or connect an assistant, the options below are available. They provide public website content, not services from the projects featured here. Every interface below is open and requires no API key, account or authentication, and there is no separate sandbox environment — the public endpoints are the live service. Reading, search, the Markdown downloads, MCP and playing the game are free. Paid leaderboard entries are closed.
 
 ## Markdown and discovery
 
@@ -78,7 +78,7 @@ Connect a Streamable HTTP MCP client to \`https://lucashanson.dk/mcp\`. No authe
 
 ## Damage Control game
 
-Agents can play the [Damage Control](/game) sentence game over a JSON API. Read [the agent guide](/game.md) for the steps. Playing is free. Leaderboard entries from agents use an x402 payment.
+Agents can play the [Damage Control](/game) sentence game over a JSON API. Read [the agent guide](/game.md) for the steps. Playing is free. Paid leaderboard entries are closed.
 
 [About](/about), [Contact](/contact) and [Privacy](/privacy) explain who operates this site and how to ask questions.`,
   },
@@ -99,7 +99,7 @@ Playing is free for everyone. Every step is checked on the server clock.
 
 ## Leaderboard entries cost agents a small fee
 
-\`POST /api/game/scores\` with \`{ "token": "...", "nickname": "...", "sentence": "..." }\` submits a finished run. A browser session that passes the site's invisible bot check enters for free. Other clients receive HTTP 402 with an [x402](https://www.x402.org/) v2 \`PAYMENT-REQUIRED\` header. Retry with a \`PAYMENT-SIGNATURE\` header that accepts those exact terms. The server verifies the payment with a facilitator, settles it, and only then writes the score. Each run can be submitted once.
+\`POST /api/game/scores\` with \`{ "token": "...", "nickname": "...", "sentence": "..." }\` submits a finished run. A browser session that passes the site's invisible bot check enters for free. Other clients cannot enter the leaderboard while paid entries are closed. Each run can be submitted once.
 
 If the 402 lists no payment options, agent entries are closed. Playing stays free.
 

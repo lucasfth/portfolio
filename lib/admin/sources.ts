@@ -1,4 +1,5 @@
 import "server-only";
+import { runtimeEnv } from "@/lib/runtime-env";
 import { getRadarEdition } from "@/lib/radar/publication";
 
 // Server-side data sources for the /admin overnight module.
@@ -29,8 +30,6 @@ async function getJson(url: string, timeoutMs = 10000, headers: Record<string, s
 }
 
 import { collectGithub, createGithubCache } from "./github.mjs";
-
-const GITHUB_TOKEN = process.env.GITHUB_ADMIN_TOKEN ?? "";
 
 // The watchlist mirrors the morning briefing (life/004-Stock-Watchlist.md).
 // Cap each symbol's uncertainty: the admin overview, not a trading terminal.
@@ -135,8 +134,9 @@ export async function fetchStocks() {
 }
 
 export const fetchGithub = createGithubCache(() => collectGithub({
-    scope: process.env.GITHUB_ADMIN_SCOPE === "personal" ? "personal" : "all",
+    scope: runtimeEnv("GITHUB_ADMIN_SCOPE") === "personal" ? "personal" : "all",
     request: async (path, body, signal) => {
+      const GITHUB_TOKEN = runtimeEnv("GITHUB_ADMIN_TOKEN");
       const response = await fetch(`https://api.github.com${path}`, {
         method: body ? "POST" : "GET",
         headers: {

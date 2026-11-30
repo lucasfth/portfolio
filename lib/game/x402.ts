@@ -23,8 +23,12 @@ export interface X402Config {
   facilitatorAuth?: string;
 }
 
-/** Returns null when no payout address is configured; agent entries are then refused. */
-export function readX402Config(env: Record<string, string | undefined> = process.env): X402Config | null {
+// No runtime setting may enable charging until reconciliation and alerting exist.
+export function readX402Config(): X402Config | null {
+  return null;
+}
+
+export function parseX402Config(env: Record<string, string | undefined>): X402Config | null {
   if (env.X402_PAYMENTS_ENABLED !== "true") return null;
   const payTo = env.X402_PAY_TO;
   // PayAI runs a public x402 v2 facilitator for Base USDC that needs no API key.

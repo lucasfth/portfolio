@@ -58,10 +58,13 @@ function formatDuration(milliseconds: number): string {
 export default function GameClient({
   initialChallenge,
   initialNow,
+  useBotId,
 }: {
   initialChallenge: DailyChallenge;
   initialNow: string;
+  useBotId: boolean;
 }) {
+  const verificationConfigured = useBotId || Boolean(turnstileSiteKey);
   const [challenge, setChallenge] = useState(initialChallenge);
   const [now, setNow] = useState(() => new Date(initialNow));
   const [ready, setReady] = useState(false);
@@ -261,7 +264,7 @@ export default function GameClient({
       !allVisibleRulesPass ||
       containsObviousGibberish ||
       runToken === null ||
-      submitting || (turnstileSiteKey && !turnstileToken)
+      submitting || !verificationConfigured || (turnstileSiteKey && !turnstileToken)
     ) return;
 
     setSubmitting(true);
@@ -534,6 +537,7 @@ export default function GameClient({
                   {scoreReceipt.rank ? ` · rank #${scoreReceipt.rank}` : " · rank unavailable"}.
                 </p>
               )}
+              {!verificationConfigured && <p role="status">Score saving is unavailable: browser verification is not configured. You can still play.</p>}
               <form className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleSubmitScore}>
                 <Turnstile onToken={setTurnstileToken} attempt={scoreAttempts} />
                 <label className="block">
@@ -553,6 +557,7 @@ export default function GameClient({
                     !allVisibleRulesPass ||
                     containsObviousGibberish ||
                     !nickname.trim() ||
+                    !verificationConfigured ||
                     Boolean(turnstileSiteKey && !turnstileToken) ||
                     submitting ||
                     runToken === null

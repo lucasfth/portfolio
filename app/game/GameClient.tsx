@@ -64,7 +64,8 @@ export default function GameClient({
   initialNow: string;
   useBotId: boolean;
 }) {
-  const verificationConfigured = useBotId || Boolean(turnstileSiteKey);
+  const [verificationDisabled, setVerificationDisabled] = useState(false);
+  const verificationConfigured = !verificationDisabled && (useBotId || Boolean(turnstileSiteKey));
   const [challenge, setChallenge] = useState(initialChallenge);
   const [now, setNow] = useState(() => new Date(initialNow));
   const [ready, setReady] = useState(false);
@@ -282,6 +283,9 @@ export default function GameClient({
       if (!response.ok) {
         if (result.failedRuleIds?.length) {
           throw new Error(`The server rejected rules ${result.failedRuleIds.join(", ")}.`);
+        }
+        if (result.error === "human_check_unsupported_host" || result.error === "human_check_not_configured") {
+          setVerificationDisabled(true);
         }
         if (result.error === "human_verification_required" || response.status === 402) {
           throw new Error("Human verification did not pass. Complete the refreshed check and try saving again.");

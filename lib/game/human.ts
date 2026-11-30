@@ -42,7 +42,7 @@ export async function verifyTurnstile(
 }
 
 
-export type HumanCheck = "human" | "not_human" | "unavailable";
+export type HumanCheck = "human" | "not_human" | "unavailable" | "unsupported_host" | "missing_token" | "not_configured";
 
 /**
  * Decides whether a leaderboard save is free.
@@ -67,12 +67,12 @@ export async function checkHuman(request: Request, botId = vercelBotId): Promise
       return "unavailable";
     }
   }
-  const token = request.headers.get("cf-turnstile-response");
-  if (!token || token.length > 2048) return "not_human";
   const host = new URL(request.url).hostname;
-  if (!TURNSTILE_HOSTS.has(host)) return "not_human";
+  if (!TURNSTILE_HOSTS.has(host)) return "unsupported_host";
   const secret = runtimeEnv("CLOUDFLARE_TURNSTILE_SECRET_KEY");
-  if (!secret) return "unavailable";
+  if (!secret) return "not_configured";
+  const token = request.headers.get("cf-turnstile-response");
+  if (!token || token.length > 2048) return "missing_token";
   try {
     return (await verifyTurnstile(request, token, secret, fetch, host, true)) ? "human" : "not_human";
   } catch {

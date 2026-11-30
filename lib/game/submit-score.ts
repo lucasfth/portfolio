@@ -118,6 +118,8 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     } });
   }
 
+  // In production readX402Config always returns null. Both paid branches below
+  // are inert; only injected test configurations can exercise them.
   const config = readX402Config();
   try {
     const receipt = await readPaidRun(run.id);

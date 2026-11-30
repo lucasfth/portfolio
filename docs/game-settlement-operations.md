@@ -10,6 +10,16 @@ The claim stores the exact validated score, network, asset, recipient, amount, p
 
 The score handler has a code-level lock on new payments. No runtime flag can reopen them. Do not remove the lock until the portfolio operator has tested the real facilitator against an isolated database and set up alerting for pending receipts older than the 20-second facilitator timeout. A Worker crash between facilitator acceptance and receipt write requires reconciliation; no automatic resend is safe. Report only counts in alerts, not run tokens, payment headers or receipt contents.
 
+Run this read-only query with the operator database role. A nonzero count requires investigation; do not attach rows or receipt details to alerts.
+
+```sql
+select count(*) as receipts_needing_reconciliation
+from public.game_used_runs
+where settlement_receipt->>'state' = 'unconfirmed'
+   or (settlement_receipt->>'state' = 'pending'
+       and used_at < extract(epoch from clock_timestamp()) * 1000 - 20000);
+```
+
 1. Read only the exact reported run ID in `public.game_used_runs`. Do not print the receipt in public logs or dashboards. For a `settled` receipt with a transaction, skip to step 3. A `pending` receipt may be in flight: wait for the facilitator timeout and re-read before investigating. Neither `pending` nor `unconfirmed` proves failure.
 2. Verify the transaction on the recorded network with a trusted chain endpoint. For EIP-3009/USDC, confirm finality, successful execution, the recorded token contract’s `AuthorizationUsed` event for the exact payer and nonce (or the facilitator’s verified correlation and transaction trace), and the matching transfer to the configured recipient for the recorded amount. A wallet screenshot, nonce-used flag alone, missing transaction hash, or facilitator timeout is not proof. If not provable, leave the receipt unchanged and do not collect a second payment. Handle a proven mismatch or refund separately; do not convert it into a leaderboard score.
 3. In a single privileged database transaction, lock the exact run row (`SELECT … FOR UPDATE`), re-check its evidence and state, and, only if independently confirmed, set `state` to `settled` and attach the verified `transaction` and `network` with a JSON merge that preserves `score` and `paymentRef`. Call `public.save_game_best_score` with the original receipt's `score.runId`, `score.date`, `score.normalizedNickname`, `score.displayNickname`, `score.level` and `score.elapsedMs`. Confirm the result and receipt by exact-row readback. Use the same inputs on a retry: the database keeps the better score for each nickname/day. Never delete a paid claim or edit a receipt's original score. Record the transaction and operator decision in the private incident log.

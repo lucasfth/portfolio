@@ -27,6 +27,7 @@ jobs:
           npm run typecheck
           npm run test:sitemap
           npm run test:game
+          npm run test:turnstile
           npm run test:search
           npm run test:bitcoin
           npm run test:radar
@@ -58,8 +59,40 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  game-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: portfolio_test
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U portfolio_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://portfolio_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/portfolio_test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role bypassrls;'
+          for migration in supabase/migrations/*game*.sql; do
+            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          npm run test:game:db
+
   upload:
-    needs: build
+    needs: [build, game-database]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTODEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10

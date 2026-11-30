@@ -280,7 +280,7 @@ export default function GameClient({
         if (result.failedRuleIds?.length) {
           throw new Error(`The server rejected rules ${result.failedRuleIds.join(", ")}.`);
         }
-        if (response.status === 402) {
+        if (result.error === "human_verification_required" || response.status === 402) {
           throw new Error("Human verification did not pass. Complete the refreshed check and try saving again.");
         }
         if (result.error === "run_already_submitted") {
@@ -531,7 +531,7 @@ export default function GameClient({
               {scoreReceipt && (
                 <p className="mt-4 text-sm text-foreground" role="status">
                   Score saved: {scoreReceipt.level}/20 in {formatDuration(scoreReceipt.elapsedMs)}
-                  {scoreReceipt.rank ? ` · rank #${scoreReceipt.rank}` : " · outside the top 50"}.
+                  {scoreReceipt.rank ? ` · rank #${scoreReceipt.rank}` : " · rank unavailable"}.
                 </p>
               )}
               <form className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={handleSubmitScore}>

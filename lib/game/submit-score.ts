@@ -11,6 +11,7 @@ import {
   decodePayment,
   matchesRequirements,
   paymentRequired,
+  isSameOriginBrowser,
   readX402Config,
   settlePayment,
   verifyPayment,
@@ -155,7 +156,11 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   const config = readX402Config();
   const payment = human === "human" ? null : decodePayment(signature);
   if (human === "not_human") {
-    if (!config) return fail(403, "paid_entries_closed", { message: "Paid entries are closed. Submit from the game page and pass the bot check." });
+    if (!config) {
+      return isSameOriginBrowser(request)
+        ? fail(403, "human_verification_required", { message: "Complete the refreshed browser check and try saving again." })
+        : fail(403, "paid_entries_closed", { message: "Paid entries are closed. Submit from the game page and pass the bot check." });
+    }
     if (!payment) return paymentRequired(request.url, config, "PAYMENT-SIGNATURE header is required");
     if (!matchesRequirements(payment, config.requirements)) {
       return paymentRequired(request.url, config, "Payment does not match the advertised requirements");

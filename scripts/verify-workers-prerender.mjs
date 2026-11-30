@@ -25,6 +25,22 @@ const expected = rendered.filter(row => row.router === "app").flatMap(row => {
 });
 assert.deepEqual(files.sort(), expected.sort(), "Only expected public HTML/RSC may be packaged");
 for (const file of files) {
-  assert.doesNotMatch(readFileSync(`${dir}/${file}`, "utf8"), /https?:\/\/[^\s"<>]*(?:workers\.dev|vinext\.invalid)|\/_vinext\/static-cache|"(?:runToken|access_token|refresh_token|normalizedNickname|count_scanned)"\s*:/i, file);
+  assert.ok(!/https?:\/\/[^\s"<>]*(?:workers\.dev|vinext\.invalid)|\/_vinext\/static-cache|"(?:runToken|access_token|refresh_token|normalizedNickname|count_scanned)"\s*:/i.test(readFileSync(`${dir}/${file}`, "utf8")), `Forbidden data in ${file}`);
 }
+const output = ".cloudflare/output/v1/workers/default";
+let scanned = 0;
+for (const subtree of ["assets", "bundle"]) {
+  for (const name of readdirSync(`${output}/${subtree}`, { recursive: true })) {
+    if (!/\.(?:js|mjs|cjs|json|html|rsc|map)$/u.test(name)) continue;
+    const text = readFileSync(`${output}/${subtree}/${name}`, "utf8");
+    assert.ok(!/\bsb_secret_[\w-]{16,}/u.test(text), `Secret key in ${subtree}/${name}`);
+    for (const [, payload] of text.matchAll(/\beyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/gu)) {
+      const decoded = Buffer.from(payload, "base64url").toString("utf8");
+      assert.ok(!/"role"\s*:\s*"(?:service_role|supabase_admin)"/u.test(decoded), `Privileged JWT in ${subtree}/${name}`);
+    }
+    scanned++;
+  }
+}
+assert.ok(scanned > files.length, "No Worker chunks inspected");
+console.log(`${scanned} packaged text files scanned for privileged keys`);
 console.log(`${files.length} immutable HTML/RSC files inspected; admin, game, Radar and Stats are request-time`);

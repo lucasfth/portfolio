@@ -84,6 +84,9 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   const run = readRun(input.token, secret, now.getTime());
   if (!run) return fail(400, "invalid_run", { message: "The run token is invalid or expired." });
   if (run.cleared !== 20) return fail(400, "run_incomplete", { cleared: run.cleared });
+  const signature = request.headers.get("payment-signature");
+  const signatureHash = signature && signature.length <= 8_192
+    ? createHash("sha256").update(signature).digest("hex") : null;
 
   async function saveScore(score: SaveScoreInput, settlement?: { success: true; transaction: string; network: string }) {
     try {
@@ -107,7 +110,7 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
       } });
     } catch (error) {
       return settlement ? fail(503, "paid_score_pending", {
-        message: "Payment confirmed. Retry the same run without sending another payment to finish saving your score.",
+        message: "Payment confirmed. Retry the same run with the original PAYMENT-SIGNATURE, not a new payment, to finish saving your score.",
       }) : unavailable(error);
     }
   }
@@ -115,6 +118,7 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   try {
     const receipt = await readPaidRun(run.id);
     if (receipt) {
+      if (!signatureHash || receipt.paymentRef?.signatureHash !== signatureHash) return fail(409, "run_already_submitted");
       if (receipt.state !== "settled" || receipt.score?.runId !== run.id || !receipt.transaction || !receipt.network) return unconfirmedPayment();
       return saveScore(receipt.score, { success: true, transaction: receipt.transaction, network: receipt.network });
     }
@@ -143,7 +147,6 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
     return fail(503, "human_check_unavailable", { message: "The bot check is unavailable. Nothing was charged. Try again shortly." });
   }
   const config = readX402Config();
-  const signature = request.headers.get("payment-signature");
   const payment = human === "human" ? null : decodePayment(signature);
   if (human === "not_human") {
     if (!config || !payment) return paymentRequired(request.url, config, "PAYMENT-SIGNATURE header is required");
@@ -173,7 +176,7 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   try {
     if (!(await claimPaidRun(score, {
       network, asset, payTo, amount,
-      signatureHash: createHash("sha256").update(signature ?? "").digest("hex"),
+      signatureHash,
       payer, nonce,
     }))) return fail(409, "run_already_submitted");
   } catch (error) {

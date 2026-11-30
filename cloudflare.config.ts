@@ -7,7 +7,8 @@ export default defineConfig({
       : "lucashanson-portfolio-trial-20261128",
     entrypoint: "./worker-entry.ts",
     compatibilityDate: "2026-11-28",
-    compatibilityFlags: ["nodejs_compat"],
+    // Temporary vinext workaround: avoid orphaned cross-request prerender promises.
+    compatibilityFlags: ["nodejs_compat", "no_handle_cross_request_promise_resolution"],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

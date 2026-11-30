@@ -49,21 +49,13 @@ npm run test:bitcoin
 npm run test:search
 ```
 
-### Cloudflare version uploads
+### Cloudflare production releases
 
-The [Cloudflare workflow](.github/workflows/cloudflare.yml) builds and checks pull requests without uploading anything to Cloudflare. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (a publishable key or legacy `anon` JWT), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as GitHub repository variables. Only these public values are compiled into the browser code. Builds without them still work, but the admin browser client or human score verification is unavailable. Never set a service-role key or any runtime credential in these build inputs.
+The [Cloudflare workflow](.github/workflows/cloudflare.yml) builds and checks pull requests without deploying. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (a publishable key or legacy `anon` JWT), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as GitHub repository variables. Never pass service-role keys or runtime credentials into the build.
 
-On `main`, `CLOUDFLARE_UPLOAD_VERSION=true` opts in to **uploading an inactive version only**. It also requires all three public build inputs, `CLOUDFLARE_ACCOUNT_ID` as a repository variable, and an upload token as `CLOUDFLARE_API_TOKEN` in the GitHub `Production` environment. Leave the opt-in off until version preview URLs on the target Worker are disabled or access-controlled: an upload can otherwise yield a version preview URL. The old `CLOUDFLARE_AUTODEPLOY` setting has no effect. The workflow does not promote a version, change traffic or routes, or apply SQL migrations.
+On `main`, `CLOUDFLARE_AUTODEPLOY=true` enables automatic production deployment. Set `CLOUDFLARE_ACCOUNT_ID` as a repository variable, store a token scoped to the production Worker as `CLOUDFLARE_API_TOKEN` in the `Production` environment, restrict that environment to `main`, and disable public version preview URLs on the production Worker before enabling releases. The old `CLOUDFLARE_UPLOAD_VERSION` setting has no effect.
 
-**Promotion is disabled in CI.** Before any separately approved activation, record the exact uploaded version ID and check its effective binding inventory (names and types only, never values). An upload or dry run is not that check. The pinned `cf` uploader requests secret inheritance, but dashboard-managed plain/JSON vars are not preserved by default. If the exact inventory is unavailable, a required binding is missing or has the wrong type, or paid entries would be enabled, do not promote.
-
-| Expected type | Bindings |
-| --- | --- |
-| `assets` | `ASSETS` |
-| `plain_text` or `secret_text`, matching the intended configuration | `SUPABASE_URL`; also preserve `BITCOIN_ZPUB` and intentional overrides such as `RADAR_PUBLICATION_SOURCE` and `GITHUB_ADMIN_SCOPE` |
-| `secret_text` | `SUPABASE_SECRET_KEY`, `GAME_RUN_SECRET`, `GAME_VALIDATOR_KEY`, `CLOUDFLARE_TURNSTILE_SECRET_KEY`, `RADAR_PUBLISH_TOKEN`, `FLEET_PRODUCER_GIMLE_TOKEN`, `FLEET_PRODUCER_MACBOOK_TOKEN`, `GITHUB_ADMIN_TOKEN`; `RADAR_SUPABASE_SERVICE_ROLE_KEY` if using a separate Radar writer key |
-
-Keep `X402_PAY_TO` absent so paid entries stay off. Compare the inventory with the known-good version and explicitly account for any other intentional runtime bindings. Before cutover, verify both score-settlement migrations, real Worker sentence validation, and populated public and authenticated private routes. Record the known-good version and its bindings; rollback uses Cloudflare deployment history, then checks the restored version and effective bindings. Do not reverse the additive migrations or discard receipts during rollback.
+The release job stages an inactive version, preserves runtime bindings, checks that the build is still current and that the active version hasn't changed, then promotes it to 100%. If live smoke checks fail, it restores the previous version unless another deployment has intervened. It does not change routes, apply SQL migrations, submit scores, or make payments. Apply and verify required additive migrations separately before merging a release that depends on them. If a job is interrupted after promotion, check Cloudflare deployment history and the live site before re-running it.
 
 For a manual preview with no production bindings:
 

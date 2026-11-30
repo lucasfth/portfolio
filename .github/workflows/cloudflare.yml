@@ -29,7 +29,7 @@ jobs:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          UPLOAD_ENABLED: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_UPLOAD_VERSION == 'true' }}
+          UPLOAD_ENABLED: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTODEPLOY == 'true' }}
         run: |
           if [ "$UPLOAD_ENABLED" = true ]; then
             : "${NEXT_PUBLIC_TURNSTILE_SITE_KEY:?Set the public Turnstile site key before uploading}"
@@ -42,7 +42,7 @@ jobs:
           test "$(jq -er .name .cloudflare/output/v1/workers/default/worker.config.json)" = lucashanson-portfolio-trial-20261128
           npx --no-install cf workers versions create --prebuilt --dry-run
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_UPLOAD_VERSION == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTODEPLOY == 'true'
         with:
           name: cloudflare-${{ github.sha }}
           path: .cloudflare/output/v1/
@@ -52,11 +52,13 @@ jobs:
 
   upload:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_UPLOAD_VERSION == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTODEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: Production
-    concurrency: cloudflare-portfolio-production
+    concurrency:
+      group: cloudflare-portfolio-production
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -70,7 +72,7 @@ jobs:
         with:
           name: cloudflare-${{ github.sha }}
           path: .cloudflare/output/v1/
-      - name: Upload an inactive version if this is still main
+      - name: Deploy and verify the current main revision
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -78,11 +80,4 @@ jobs:
         run: |
           : "${CLOUDFLARE_API_TOKEN:?Set the upload token in the Production environment}"
           : "${CLOUDFLARE_ACCOUNT_ID:?Set the Cloudflare account ID}"
-          test "$(jq -er .name .cloudflare/output/v1/workers/default/worker.config.json)" = lucashanson-portfolio-trial-20261128
-          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
-          if [ "$main_sha" != "$GITHUB_SHA" ]; then
-            echo 'Skipping a superseded main build.'
-            exit 0
-          fi
-          npx --no-install cf workers versions create --prebuilt --tag "$GITHUB_SHA" --message "GitHub Actions $GITHUB_RUN_ID"
-          echo 'Promotion disabled. Verify the uploaded version ID and its runtime binding names/types before any separately approved activation.'
+          bash scripts/release-workers.sh

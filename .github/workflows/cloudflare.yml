@@ -45,9 +45,9 @@ jobs:
             : "${NEXT_PUBLIC_SUPABASE_URL:?Set the public Supabase URL before uploading}"
             : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set the public Supabase anon key before uploading}"
           fi
-          npm run generate-rss
-          npx --no-install cf build --mode production
+          npm run build:cloudflare
           node scripts/verify-workers-prerender.mjs
+          node scripts/verify-worker-game.mjs
           test "$(jq -er .name .cloudflare/output/v1/workers/default/worker.config.json)" = lucashanson-portfolio-trial-20261128
           npx --no-install cf workers versions create --prebuilt --dry-run
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

@@ -70,6 +70,8 @@ if [[ $baseline_game_status != 0 && $baseline_game_status != 75 ]]; then
   exit 1
 fi
 test "$(active)" = "$previous"
+node scripts/verify-game-database.mjs
+test "$(active)" = "$previous"
 current_main
 promote "$next"
 for attempt in 1 2 3; do

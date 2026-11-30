@@ -27,6 +27,7 @@ jobs:
           npm run typecheck
           npm run test:sitemap
           npm run test:game
+          node --test scripts/verify-game-database.test.mjs
           npm run test:turnstile
           npm run test:search
           npm run test:bitcoin
@@ -89,6 +90,7 @@ jobs:
           for migration in supabase/migrations/*game*.sql; do
             psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"
           done
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/operations/retire_legacy_game_payment_rpcs.sql
           npm run test:game:db
 
   upload:
@@ -116,6 +118,8 @@ jobs:
       - name: Deploy and verify the current main revision
         env:
           GH_TOKEN: ${{ github.token }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          PORTFOLIO_GAME_DATABASE_PREFLIGHT_KEY: ${{ secrets.PORTFOLIO_GAME_DATABASE_PREFLIGHT_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.PORTFOLIO_CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |

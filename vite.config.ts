@@ -20,6 +20,7 @@ export default defineConfig({
   define: {
     "process.env.VERCEL": "undefined",
     "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(turnstileSiteKey),
+    __PORTFOLIO_STATIC_PAGE_PATHS__: JSON.stringify(getStaticPagePaths()),
   },
   resolve: {
     // The sentence scorer is server-only. Keep ONNX Runtime out of browser
@@ -56,14 +57,14 @@ export default defineConfig({
         if (!id.endsWith("/app/api/og/route.tsx")) return;
         const workerOg = replaceRequired(code, 'from "@vercel/og"', 'from "@cf-wasm/og/workerd"', id);
         return `import { env as workerEnv } from "cloudflare:workers";\n` +
-          replaceRequired(workerOg, 'return fetch(url);', 'return workerEnv.ASSETS.fetch(new Request(url));', id);
+          replaceRequired(workerOg, 'return fetch(url, { redirect: "error" });', 'return workerEnv.ASSETS.fetch(new Request(url));', id);
       },
     },
     {
       name: "portfolio-sitemap-paths",
       transform(_code, id) {
         if (!id.endsWith("/lib/sitemap.ts")) return;
-        return `export const getStaticPagePaths = () => ${JSON.stringify(getStaticPagePaths())};`;
+        return "export const getStaticPagePaths = () => __PORTFOLIO_STATIC_PAGE_PATHS__;";
       },
     },
     // Serve immutable pages without running the full Markdown renderer on the edge.

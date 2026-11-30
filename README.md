@@ -23,7 +23,7 @@ This is the source for [lucashanson.dk](https://lucashanson.dk). Pages are prima
 - **UI:** React 19, CSS, Tailwind CSS
 - **Content:** Markdown files
 - **Runtime and package manager:** Node.js and npm
-- **Deployment:** Vercel
+- **Deployment:** Cloudflare Workers via Vinext
 
 ## Local development
 
@@ -49,7 +49,17 @@ npm run test:bitcoin
 npm run test:search
 ```
 
-Deploy by connecting the repository to Vercel; its production build command is `npm run build`.
+The [Cloudflare workflow](.github/workflows/cloudflare.yml) builds and checks pull requests without deploying them. Production deployment from `main` is opt-in: set the repository variables `CLOUDFLARE_ACCOUNT_ID`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public widget key), and `CLOUDFLARE_AUTODEPLOY=true`, and configure a Workers deployment token as `CLOUDFLARE_API_TOKEN` in the GitHub `Production` environment. Leave auto-deploy off until preview acceptance and the game SQL migrations are complete. Builds never apply database migrations. The deployment targets the existing Worker; it does not modify the Pages project or DNS. To pause, unset `CLOUDFLARE_AUTODEPLOY`; use Cloudflare's deployment history to roll back the Worker if needed.
+
+For a manual preview with no production bindings:
+
+```bash
+export PORTFOLIO_PREVIEW=1
+npm run generate-rss
+npx --no-install cf build --mode production
+node scripts/verify-workers-prerender.mjs
+test "$(jq -er .name .cloudflare/output/v1/workers/default/worker.config.json)" = lucashanson-portfolio-migration-preview && npx --no-install cf deploy --prebuilt
+```
 
 ## Content and sitemap
 
@@ -84,11 +94,12 @@ See [`cli/README.md`](./cli/README.md) for options and behavior.
 
 [`/game`](https://lucashanson.dk/game) is a solo sentence game with 20 rules. Rules 1 to 4 follow the UTC clock; rules 5 to 8 use an anchor word that rotates daily. The server times every run and checks every rule on its own clock, using a signed run token (`/api/game/play`). Clients never report their own progress or time. Each run can enter the leaderboard once.
 
-Agents can play over JSON; see [`/game.md`](https://lucashanson.dk/game.md). Playing is free. A leaderboard entry is free only when [Vercel BotID](https://vercel.com/docs/botid) classifies the browser session as human. Everything else, including verified AI agents, gets HTTP 402 with x402 v2 payment terms and a link to [`/bitcoin`](https://lucashanson.dk/bitcoin). BotID runs an invisible challenge in the page and is verified on the server, so forged headers no longer pass. It is not bulletproof: an agent driving a real browser that passes BotID still enters free. Enable **BotID Deep Analysis** under Firewall, Rules in the Vercel project for the stronger behavioural check (Pro plan, $1 per 1,000 checks). Off Vercel, only the Fetch Metadata check runs.
+Agents can play over JSON; see [`/game.md`](https://lucashanson.dk/game.md). Playing is free. On Cloudflare a free leaderboard entry requires a server-verified Turnstile token for the portfolio hostname and `game_score` action. Other clients get HTTP 402 with x402 v2 payment terms if paid entries are configured. Retry a failed score save with the same valid run token and without another payment. If settlement itself could not be confirmed or durably recorded, reconcile the original transaction before paying again.
 
 Server-side environment variables (never `NEXT_PUBLIC_`):
 
 - `GAME_RUN_SECRET`: at least 32 random characters. Signs run tokens. Without it the game API returns 503.
+- `CLOUDFLARE_TURNSTILE_SECRET_KEY` and `GAME_VALIDATOR_KEY`: Worker secrets for Turnstile verification and the sentence validator, respectively. Do not copy production secrets into the public preview.
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server-only Supabase project URL and secret key used by the game persistence adapter. Configure both as Vercel project environment variables for each required environment; use an uncommitted `.env.local` for local development. Never expose either as `NEXT_PUBLIC_` or commit credentials. The dedicated project is `jkelrfwaikcxughpsbqx` in `eu-west-3`; do not use the unrelated Rosbet project. Supabase CLI OAuth is separate from MCP access; authenticate the CLI interactively and never put CLI tokens in code.
 - `X402_PAY_TO`: a Base address that receives USDC. It enables paid agent entries; without it they are closed and the 402 lists no payment options. x402 does not settle on-chain Bitcoin, so `BITCOIN_ZPUB` cannot be reused here. Optional: `X402_FACILITATOR_URL` (default PayAI, `https://facilitator.payai.network`, no API key), `X402_NETWORK` (default `eip155:8453`), `X402_ASSET` (default Base USDC), `X402_AMOUNT` (default `100000`, 0.10 USDC), `X402_FACILITATOR_AUTH`.
 

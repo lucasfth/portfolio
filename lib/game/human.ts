@@ -63,7 +63,7 @@ export async function checkHuman(request: Request): Promise<HumanCheck> {
   }
   const token = request.headers.get("cf-turnstile-response");
   if (!token || token.length > 2048) return "not_human";
-  const host = new URL(request.headers.get("origin")!).hostname;
+  const host = new URL(request.url).hostname;
   if (!TURNSTILE_HOSTS.has(host)) return "not_human";
   const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
   if (!secret) return "unavailable";

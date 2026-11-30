@@ -143,7 +143,7 @@ export function isSameOriginBrowser(request: Request): boolean {
     site === "same-origin" &&
     mode === "cors" &&
     origin?.protocol === "https:" &&
-    origin.host === (request.headers.get("x-forwarded-host") || request.headers.get("host") || new URL(request.url).host) &&
+    origin.origin === new URL(request.url).origin &&
     /Mozilla\//u.test(userAgent) &&
     !/bot|crawl|spider|headless|python|curl|node|axios|undici|agent|gpt|claude|anthropic|openai|perplexity/iu.test(userAgent)
   );

@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { revalidateTag } from "next/cache";
 import { claimPaidRun, fetchLeaderboard, isSetupError, readPaidRun, recordSettlement, storeBestScore, storeFreeScore, type SaveScoreInput } from "@/lib/game/store";
 import { checkSentence, normalizeNickname } from "@/lib/game/check";
 import { getUtcDate } from "@/lib/game/challenge";
@@ -50,12 +49,11 @@ type ScoreRouteDependencies = {
   fetchLeaderboard: typeof fetchLeaderboard;
   checkGrammar: typeof checkGrammar;
   findMisspellings: typeof findMisspellings;
-  revalidateTag: typeof revalidateTag;
 };
 
 const productionDependencies: ScoreRouteDependencies = {
   getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-  storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag,
+  storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings,
 };
 
 function unconfirmedPayment() {
@@ -66,7 +64,7 @@ function unconfirmedPayment() {
 
 export async function submitScore(request: Request, dependencies: ScoreRouteDependencies = productionDependencies) {
   const { getRunSecret, checkSentence, normalizeNickname, getUtcDate, readRun, checkHuman, readX402Config, verifyPayment, settlePayment,
-    storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings, revalidateTag } = dependencies;
+    storeFreeScore, claimPaidRun, readPaidRun, recordSettlement, storeBestScore, fetchLeaderboard, checkGrammar, findMisspellings } = dependencies;
   const secret = getRunSecret();
   if (!secret) return fail(503, "game_unavailable", { message: "The game server is not set up yet." });
 
@@ -102,10 +100,9 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
       }) : unavailable(error);
     }
 
-    // The score is already committed. Failure to refresh or read rank must not request a retry.
+    // The score is already committed. Failure to read rank must not request a retry.
     let rank: number | null = null;
     try {
-      revalidateTag(`game-leaderboard-${score.date}`, { expire: 0 });
       const scores = await fetchLeaderboard(score.date);
       const index = scores.findIndex(({ normalizedNickname }) => normalizedNickname === score.normalizedNickname);
       if (index >= 0) rank = index + 1;

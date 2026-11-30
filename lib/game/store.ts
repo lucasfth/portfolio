@@ -15,11 +15,12 @@ export type SaveScoreInput = {
 
 const NOT_CONFIGURED = "Portfolio leaderboard is not configured.";
 
-function database() {
+function database(options?: { fresh: boolean }) {
   const url = runtimeEnv("SUPABASE_URL");
   const key = runtimeEnv("SUPABASE_SECRET_KEY");
   if (!url || !key) throw new Error(`${NOT_CONFIGURED} Set SUPABASE_URL and SUPABASE_SECRET_KEY.`);
   return createClient<Database>(url, key, {
+    ...(options?.fresh ? { global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) } } : {}),
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
@@ -41,7 +42,7 @@ function scoreResponse(row: Score) {
 export async function fetchLeaderboard(date: string) {
   // Paginate the date-scoped query: PostgREST caps each response. JavaScript's
   // UTF-16 comparison preserves the original ranking for supplementary characters.
-  const client = database();
+  const client = database({ fresh: true });
   const rows: Score[] = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {

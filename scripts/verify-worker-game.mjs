@@ -19,6 +19,8 @@ const modules = [main, ...files].map((path) => ({
 }));
 const key = "b".repeat(64);
 const calls = [];
+const ogAssets = new Set(["/fonts/Inter-Bold.ttf", "/fonts/SpaceMono-Regular.ttf", "/brand/hbit-mark-warm-on-dark.svg"]);
+const ogReads = new Set();
 const runSecret = "a".repeat(48);
 let challengeHostname = "wrong.lucashanson.dk";
 let verificationCalls = 0;
@@ -36,7 +38,12 @@ const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
     CLOUDFLARE_TURNSTILE_SECRET_KEY: "fixture-turnstile-key",
     SUPABASE_URL: "https://leaderboard.test", SUPABASE_SECRET_KEY: "fixture-key",
   },
-  serviceBindings: { ASSETS: () => new Response(null, { status: 404 }) },
+  serviceBindings: { ASSETS(request) {
+    const { pathname } = new URL(request.url);
+    if (!ogAssets.has(pathname)) return new Response(null, { status: 404 });
+    ogReads.add(pathname);
+    return new Response(readFileSync(`${root}/assets${pathname}`));
+  } },
   outboundService: async (request) => {
     const url = new URL(request.url);
     if (url.href === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
@@ -86,6 +93,12 @@ try {
     assert.equal(response.status, 404);
     assert.equal(response.headers.get("cache-control"), "no-store");
   }
+  const og = await worker.dispatchFetch("https://www.lucashanson.dk/api/og?title=Packaged%20Worker");
+  assert.equal(og.status, 200);
+  assert.match(og.headers.get("content-type") ?? "", /^image\/png\b/);
+  assert.equal(Buffer.from(await og.arrayBuffer()).subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.deepEqual(ogReads, ogAssets);
+  console.log("Packaged Worker: OG PNG rendered using packaged font and mark assets.");
   const before = await leaderboard();
   assert.deepEqual(before.scores, []);
   scores = [{ normalized_nickname: "fixture player", display_nickname: "Fixture Player", level: 20, elapsed_ms: 12345, created_at: "2026-11-28T12:00:00Z" }];

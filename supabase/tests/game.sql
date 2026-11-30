@@ -14,7 +14,27 @@ begin
   limit 1;
   assert test_date is not null, 'unused test date must be available';
 
+  assert public.claim_game_payment(run_prefix || 'paid', '{"elapsedMs":9000}',
+    '{"network":"eip155:8453","asset":"asset","payer":"payer","nonce":"nonce"}'), 'paid claim must succeed';
+  assert not public.claim_game_payment(run_prefix || 'other', '{}',
+    '{"network":"eip155:8453","asset":"ASSET","payer":"PAYER","nonce":"NONCE"}'), 'cannot reuse an authorization for another run';
+  assert not public.claim_game_run(run_prefix || 'paid'), 'paid claim must also block free submission';
+  assert not public.record_game_payment(run_prefix || 'paid', '{"state":"settled","network":"wrong","transaction":"fixture"}'), 'wrong network must not confirm payment';
+  assert public.record_game_payment(run_prefix || 'paid', '{"state":"settled","network":"eip155:8453","transaction":"fixture","score":null}'), 'confirmed settlement must persist';
+  assert not public.record_game_payment(run_prefix || 'paid', '{"state":"unconfirmed","network":"eip155:8453"}'), 'paid receipt must be durable';
+  assert (select settlement_receipt->'score'->>'elapsedMs' from public.game_used_runs where run_id = run_prefix || 'paid') = '9000', 'cannot overwrite original score';
+
+  begin
+    perform public.claim_and_save_free_game_score(run_prefix || 'free', test_date, 'free', 'Free', 20, -1);
+    raise exception 'expected score constraint';
+  exception when check_violation then null;
+  end;
+  assert not exists (select 1 from public.game_used_runs where run_id = run_prefix || 'free'), 'failed score must roll back the claim';
+  assert (public.claim_and_save_free_game_score(run_prefix || 'free', test_date - 1, 'free', 'Free', 20, 1)).elapsed_ms = 1, 'free retry must succeed';
+  assert public.claim_and_save_free_game_score(run_prefix || 'free', test_date - 1, 'free', 'Free', 20, 0) is null, 'free replay must not write';
+
   assert public.claim_game_run(run_prefix || '01'), 'first claim must succeed';
+  assert not public.record_game_payment(run_prefix || '01', '{"state":"settled","network":"eip155:8453","transaction":"fixture"}'), 'free claim cannot be promoted to paid';
   assert not public.claim_game_run(run_prefix || '01'), 'replay must fail';
   begin
     perform public.save_game_best_score(run_prefix || '99', test_date, 'lucas', 'Lucas', 20, 1000);

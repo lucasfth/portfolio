@@ -110,15 +110,10 @@ async function callFacilitator(
       ...(config.facilitatorAuth ? { Authorization: config.facilitatorAuth } : {}),
     },
     body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements: config.requirements }),
+    redirect: "error",
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) {
-    if (path === "/settle" && [400, 402].includes(response.status)) {
-      const rejection = await response.json();
-      if (rejection?.success === false) return rejection;
-    }
-    throw new Error(`facilitator ${path} returned ${response.status}`);
-  }
+  if (!response.ok) throw new Error(`facilitator ${path} returned ${response.status}`);
   return response.json();
 }
 

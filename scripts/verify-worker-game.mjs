@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { createWitness, getTimeBucket, getUtcDate } from "../lib/game/challenge.ts";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,6 +19,10 @@ const modules = [main, ...files].map((path) => ({
 }));
 const key = "b".repeat(64);
 const calls = [];
+const runSecret = "a".repeat(48);
+let challengeHostname = "wrong.lucashanson.dk";
+let verificationCalls = 0;
+let runUsed = false;
 let healthy = true;
 let scores = [];
 let leaderboardReads = 0;
@@ -26,13 +32,24 @@ const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
   compatibilityDate: config.compatibilityDate,
   compatibilityFlags: config.compatibilityFlags,
   bindings: {
-    GAME_RUN_SECRET: "a".repeat(48), GAME_VALIDATOR_KEY: key,
+    GAME_RUN_SECRET: runSecret, GAME_VALIDATOR_KEY: key,
+    CLOUDFLARE_TURNSTILE_SECRET_KEY: "fixture-turnstile-key",
     SUPABASE_URL: "https://leaderboard.test", SUPABASE_SECRET_KEY: "fixture-key",
   },
   serviceBindings: { ASSETS: () => new Response(null, { status: 404 }) },
   outboundService: async (request) => {
     const url = new URL(request.url);
+    if (url.href === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+      assert.equal(request.method, "POST");
+      verificationCalls++;
+      return Response.json({ success: true, hostname: challengeHostname, action: "game_score" });
+    }
     if (url.origin === "https://leaderboard.test") {
+      if (url.pathname === "/rest/v1/game_used_runs") {
+        assert.equal(request.method, "GET");
+        assert.equal(url.searchParams.get("select"), "run_id");
+        return Response.json(runUsed ? [{ run_id: "fixture" }] : []);
+      }
       assert.equal(url.pathname, "/rest/v1/game_scores");
       assert.equal(url.searchParams.get("date"), "eq.2026-11-28");
       assert.equal(request.method, "GET");
@@ -88,6 +105,27 @@ try {
   assert.deepEqual([unavailable, unavailableBody.error], [503, "game_validation_unavailable"]);
   assert.deepEqual(calls, ["spelling", "spelling", "grammar", "spelling"]);
   console.log("Packaged Worker: native validator binding, rejection, valid move, and outage verified against a local outbound fixture.");
+
+  const now = new Date();
+  const payload = Buffer.from(JSON.stringify({ id: "fixture", startedAt: now.getTime() - 30_000, cleared: 20, clearedAt: now.getTime() - 2_000 })).toString("base64url");
+  const token = `${payload}.${createHmac("sha256", runSecret).update(payload).digest("base64url")}`;
+  async function submit() {
+    const response = await worker.dispatchFetch("https://www.lucashanson.dk/api/game/scores", {
+      method: "POST", headers: { "content-type": "application/json", "cf-turnstile-response": "fixture", origin: "https://www.lucashanson.dk", "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" },
+      body: JSON.stringify({ token, nickname: "Fixture Player", sentence: createWitness(getUtcDate(now), getTimeBucket(now)) }),
+    });
+    return [response.status, (await response.json()).error];
+  }
+  assert.deepEqual(await submit(), [403, "human_verification_required"]);
+  assert.equal(calls.length, 4);
+  challengeHostname = "www.lucashanson.dk";
+  assert.deepEqual(await submit(), [503, "game_validation_unavailable"]);
+  assert.equal(calls.length, 5);
+  runUsed = true;
+  assert.deepEqual(await submit(), [409, "run_already_submitted"]);
+  assert.equal(verificationCalls, 2);
+  assert.equal(calls.length, 5);
+  console.log("Packaged Worker: Siteverify hostname binds to the request URL; already saved runs skip verification.");
 } finally {
   await worker.dispose();
 }

@@ -83,6 +83,12 @@ type PaidRun = {
   paymentRef?: { signatureHash?: string };
 };
 
+export async function hasUsedRun(runId: string) {
+  const { data, error } = await database({ fresh: true }).from("game_used_runs").select("run_id").eq("run_id", runId).maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
 export async function readPaidRun(runId: string) {
   const { data, error } = await database().from("game_used_runs").select("settlement_receipt").eq("run_id", runId).maybeSingle();
   if (error) throw error;

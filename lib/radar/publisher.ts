@@ -2,6 +2,16 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import "server-only";
 import { isRadarEdition, type RadarEdition } from "./publication";
+import { runtimeEnv } from "../runtime-env";
+
+function publisherEnv(): Record<string, string | undefined> {
+  return {
+    RADAR_PUBLISH_TOKEN: runtimeEnv("RADAR_PUBLISH_TOKEN"),
+    RADAR_SUPABASE_SERVICE_ROLE_KEY: runtimeEnv("RADAR_SUPABASE_SERVICE_ROLE_KEY"),
+    SUPABASE_URL: runtimeEnv("SUPABASE_URL"),
+    SUPABASE_SECRET_KEY: runtimeEnv("SUPABASE_SECRET_KEY"),
+  };
+}
 
 function authorized(header: string | null, expected: string | undefined): boolean {
   if (!expected || !/^[\x21-\x7e]{32,256}$/.test(expected) || !header || !/^Bearer [\x21-\x7e]{32,256}$/.test(header)) return false;
@@ -19,7 +29,7 @@ type ClientFactory = (url: string, key: string, options: object) => RpcClient;
 
 export async function writeRadarEdition(
   edition: RadarEdition,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = publisherEnv(),
   clientFactory: ClientFactory = createClient as unknown as ClientFactory,
 ): Promise<void> {
   const serviceKey = env.RADAR_SUPABASE_SERVICE_ROLE_KEY ?? env.SUPABASE_SECRET_KEY;
@@ -32,7 +42,7 @@ export async function writeRadarEdition(
 
 export async function publishRadarRequest(
   request: Pick<Request, "headers" | "body">,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = publisherEnv(),
   publish?: (edition: RadarEdition) => Promise<unknown>,
 ): Promise<Response> {
   const response = (status: number, body: Record<string, unknown>) =>

@@ -30,7 +30,7 @@ function unavailable(error: unknown) {
 
 /**
  * Submit a finished run: `{ token, nickname, sentence }`.
- * Sessions that pass the bot check save free. Everyone else pays per entry with x402 (HTTP 402).
+ * Sessions that pass the bot check save free. New paid entries are disabled.
  */
 type ScoreRouteDependencies = {
   getRunSecret: typeof getRunSecret;
@@ -155,7 +155,8 @@ export async function submitScore(request: Request, dependencies: ScoreRouteDepe
   const config = readX402Config();
   const payment = human === "human" ? null : decodePayment(signature);
   if (human === "not_human") {
-    if (!config || !payment) return paymentRequired(request.url, config, "PAYMENT-SIGNATURE header is required");
+    if (!config) return fail(403, "paid_entries_closed", { message: "Paid entries are closed. Submit from the game page and pass the bot check." });
+    if (!payment) return paymentRequired(request.url, config, "PAYMENT-SIGNATURE header is required");
     if (!matchesRequirements(payment, config.requirements)) {
       return paymentRequired(request.url, config, "Payment does not match the advertised requirements");
     }

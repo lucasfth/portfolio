@@ -1,3 +1,4 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import "server-only";
 import type { NextRequest } from "next/server";
 import { reportResponse } from "@/lib/admin/fleet-receiver";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   return reportResponse(request, {
-    gimle: process.env.FLEET_PRODUCER_GIMLE_TOKEN,
-    macbook: process.env.FLEET_PRODUCER_MACBOOK_TOKEN,
+    gimle: runtimeEnv("FLEET_PRODUCER_GIMLE_TOKEN"),
+    macbook: runtimeEnv("FLEET_PRODUCER_MACBOOK_TOKEN"),
   }, storeFleetReport);
 }

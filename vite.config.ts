@@ -61,8 +61,8 @@ export default defineConfig({
     {
       name: "portfolio-game-validator",
       transform(code, id) {
-        if (id.endsWith("/lib/game/gimle-validator.ts")) {
-          return 'import { env } from "cloudflare:workers";\n' + replaceRequired(code, 'process.env.GAME_VALIDATOR_KEY', 'env.GAME_VALIDATOR_KEY', id);
+        if (id.endsWith("/lib/runtime-env.ts")) {
+          return 'import { env } from "cloudflare:workers";\n' + replaceRequired(code, 'return process.env[name];', 'const value = env[name]; return typeof value === "string" ? value : undefined;', id);
         }
         if (!id.endsWith("/app/api/game/play/route.ts") && !id.endsWith("/lib/game/submit-score.ts")) return;
         return replaceRequired(code, /from "@\/lib\/game\/(sentence|spelling)"/g, 'from "@/lib/game/gimle-validator"', id);

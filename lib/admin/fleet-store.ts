@@ -1,10 +1,11 @@
+import { runtimeEnv } from "@/lib/runtime-env";
 import { createClient } from "@supabase/supabase-js";
 import { validateFleet, type FleetReport, type FleetSnapshot } from "./fleet.ts";
 
 // Only imported by server routes. No browser or producer receives a service key.
 function database() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const url = runtimeEnv("SUPABASE_URL");
+  const key = runtimeEnv("SUPABASE_SECRET_KEY");
   if (!url || !key) throw new Error("Fleet unavailable");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }

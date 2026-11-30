@@ -360,8 +360,8 @@ export default function GameClient({
         </p>
         <p className="mt-3 max-w-2xl text-xs leading-6 text-muted-foreground">
           Agents can play too. Read <a className="underline underline-offset-4" href="/game.md">the agent guide</a> for
-          the JSON API. Leaderboard entries that fail the invisible bot check cost a small x402 payment; you can
-          also <a className="underline underline-offset-4" href="/bitcoin">donate</a>.
+          the JSON API. Leaderboard entries require the browser bot check. Paid entries are closed. You can
+          <a className="underline underline-offset-4" href="/bitcoin">donate</a> separately.
         </p>
       </header>
 

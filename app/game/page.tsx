@@ -28,6 +28,7 @@ export default function GamePage() {
       <GameClient
         initialChallenge={createChallenge(now)}
         initialNow={now.toISOString()}
+        useBotId={Boolean(process.env.VERCEL)}
       />
     </>
   );

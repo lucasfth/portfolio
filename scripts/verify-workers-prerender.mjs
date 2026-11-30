@@ -29,10 +29,15 @@ for (const file of files) {
 }
 const output = ".cloudflare/output/v1/workers/default";
 let scanned = 0;
+let remoteValidator = false;
 for (const subtree of ["assets", "bundle"]) {
   for (const name of readdirSync(`${output}/${subtree}`, { recursive: true })) {
     if (!/\.(?:js|mjs|cjs|json|html|rsc|map)$/u.test(name)) continue;
     const text = readFileSync(`${output}/${subtree}/${name}`, "utf8");
+    if (subtree === "bundle" && /\.(?:js|mjs|cjs)$/u.test(name)) {
+      assert.ok(!/onnxruntime-web\/(?:dist|wasm)|model_q8\.onnx|harper\.js\/binary/u.test(text), `Local validator packaged in ${name}`);
+      remoteValidator ||= text.includes(":10000/validate") && text.includes("GAME_VALIDATOR_KEY");
+    }
     assert.ok(!/\bsb_secret_[\w-]{16,}/u.test(text), `Secret key in ${subtree}/${name}`);
     for (const [, payload] of text.matchAll(/\beyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/gu)) {
       const decoded = Buffer.from(payload, "base64url").toString("utf8");
@@ -41,6 +46,7 @@ for (const subtree of ["assets", "bundle"]) {
     scanned++;
   }
 }
+assert.ok(remoteValidator, "No remote game validator found in the executable Worker bundle");
 assert.ok(scanned > files.length, "No Worker chunks inspected");
 console.log(`${scanned} packaged text files scanned for privileged keys`);
 console.log(`${files.length} immutable HTML/RSC files inspected; admin, game, Radar and Stats are request-time`);

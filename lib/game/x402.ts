@@ -25,6 +25,7 @@ export interface X402Config {
 
 /** Returns null when no payout address is configured; agent entries are then refused. */
 export function readX402Config(env: Record<string, string | undefined> = process.env): X402Config | null {
+  if (env.X402_PAYMENTS_ENABLED !== "true") return null;
   const payTo = env.X402_PAY_TO;
   // PayAI runs a public x402 v2 facilitator for Base USDC that needs no API key.
   const facilitatorUrl = env.X402_FACILITATOR_URL || DEFAULT_FACILITATOR_URL;
@@ -61,7 +62,7 @@ export function paymentRequired(resourceUrl: string, config: X402Config | null, 
     donations: DONATIONS_URL,
     message: config
       ? `Agents pay a small fee to enter the leaderboard. Playing and reading are free. To support the site another way, see ${DONATIONS_URL}.`
-      : `Agent leaderboard entries are closed until an x402 payout is configured. Playing and reading are free. Donations: ${DONATIONS_URL}.`,
+      : `Paid leaderboard entries are currently closed. Playing and reading are free. Donations: ${DONATIONS_URL}.`,
   };
   return Response.json(body, {
     status: 402,

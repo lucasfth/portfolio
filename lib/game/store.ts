@@ -78,6 +78,7 @@ type PaidRun = {
   score: SaveScoreInput;
   transaction?: string;
   network?: string;
+  paymentRef?: { signatureHash?: string };
 };
 
 export async function readPaidRun(runId: string) {

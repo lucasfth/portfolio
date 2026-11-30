@@ -18,6 +18,7 @@ function replaceRequired(code: string, target: string | RegExp, replacement: str
 
 export default defineConfig({
   define: {
+    "process.env.VERCEL": "undefined",
     "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(turnstileSiteKey),
   },
   resolve: {

@@ -3,6 +3,7 @@ import "server-only";
 import { isSameOriginBrowser } from "./x402";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const TURNSTILE_HOSTS = new Set(["lucashanson.dk", "www.lucashanson.dk"]);
 
 /** Cloudflare Turnstile token verification (server-side; fail closed). */
 export async function verifyTurnstile(
@@ -62,10 +63,12 @@ export async function checkHuman(request: Request): Promise<HumanCheck> {
   }
   const token = request.headers.get("cf-turnstile-response");
   if (!token || token.length > 2048) return "not_human";
+  const host = new URL(request.headers.get("origin")!).hostname;
+  if (!TURNSTILE_HOSTS.has(host)) return "not_human";
   const secret = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
   if (!secret) return "unavailable";
   try {
-    return (await verifyTurnstile(request, token, secret, fetch, undefined, true)) ? "human" : "not_human";
+    return (await verifyTurnstile(request, token, secret, fetch, host, true)) ? "human" : "not_human";
   } catch {
     return "unavailable";
   }

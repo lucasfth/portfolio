@@ -24,7 +24,7 @@ export default function GamePage() {
   const now = new Date();
   return (
     <>
-      {process.env.VERCEL && <BotId />}
+      {Boolean(process.env.VERCEL) && <BotId />}
       <GameClient
         initialChallenge={createChallenge(now)}
         initialNow={now.toISOString()}

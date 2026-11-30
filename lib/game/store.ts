@@ -70,6 +70,18 @@ export async function claimRun(runId: string): Promise<boolean> {
   return data;
 }
 
+export async function releaseRejectedRun(runId: string) {
+  const { data, error } = await database().rpc("release_rejected_game_run", { p_run_id: runId });
+  if (error || !data) throw error ?? new Error("Run not released");
+}
+
+export async function recordSettlement(runId: string, state: string, transaction: string | null, network: string) {
+  const { data, error } = await database().rpc("record_game_settlement", {
+    p_run_id: runId, p_receipt: { state, transaction, network },
+  });
+  if (error || !data) throw error ?? new Error("Settlement receipt not saved");
+}
+
 export async function storeBestScore(score: SaveScoreInput) {
   const { data, error } = await database().rpc("save_game_best_score", {
     p_run_id: score.runId,

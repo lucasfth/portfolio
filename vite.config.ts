@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -40,6 +41,7 @@ export default defineConfig({
     __PORTFOLIO_STATIC_PAGE_PATHS__: JSON.stringify(getStaticPagePaths()),
   },
   resolve: {
+    alias: [{ find: /^@\/lib\/game\/validation$/, replacement: fileURLToPath(new URL("./lib/game/gimle-validator.ts", import.meta.url)) }],
     // The sentence scorer is server-only. Keep ONNX Runtime out of browser
     // resolution so its bundled WASM cannot leak into a client chunk.
     conditions: ["onnxruntime-web-use-extern-wasm"],
@@ -59,13 +61,12 @@ export default defineConfig({
       },
     },
     {
-      name: "portfolio-game-validator",
+      name: "portfolio-runtime-env",
       transform(code, id) {
         if (id.endsWith("/lib/runtime-env.ts")) {
           return 'import { env } from "cloudflare:workers";\n' + replaceRequired(code, 'return process.env[name];', 'const value = env[name]; return typeof value === "string" ? value : undefined;', id);
         }
-        if (!id.endsWith("/app/api/game/play/route.ts") && !id.endsWith("/lib/game/submit-score.ts")) return;
-        return replaceRequired(code, /from "@\/lib\/game\/(sentence|spelling)"/g, 'from "@/lib/game/gimle-validator"', id);
+
       },
     },
     {

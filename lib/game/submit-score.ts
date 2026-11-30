@@ -4,8 +4,7 @@ import { claimPaidRun, fetchLeaderboard, isSetupError, readPaidRun, recordSettle
 import { checkSentence, normalizeNickname } from "@/lib/game/check";
 import { getUtcDate } from "@/lib/game/challenge";
 import { checkHuman } from "@/lib/game/human";
-import { NOT_A_SENTENCE_MESSAGE, checkGrammar } from "@/lib/game/sentence";
-import { findMisspellings } from "@/lib/game/spelling";
+import { NOT_A_SENTENCE_MESSAGE, checkGrammar, findMisspellings } from "@/lib/game/validation";
 import { getRunSecret, readRun } from "@/lib/game/runToken";
 import {
   decodePayment,

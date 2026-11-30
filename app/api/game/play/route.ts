@@ -1,7 +1,6 @@
 import { checkSentence } from "@/lib/game/check";
 import { createChallenge } from "@/lib/game/challenge";
-import { NOT_A_SENTENCE_MESSAGE, checkGrammar } from "@/lib/game/sentence";
-import { findMisspellings } from "@/lib/game/spelling";
+import { NOT_A_SENTENCE_MESSAGE, checkGrammar, findMisspellings } from "@/lib/game/validation";
 import { MIN_LEVEL_MS, createRun, getRunSecret, readRun, signRun } from "@/lib/game/runToken";
 
 export const runtime = "nodejs";

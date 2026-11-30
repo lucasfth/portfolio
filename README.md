@@ -37,7 +37,7 @@ npm run dev
 The development server runs at [http://localhost:3000](http://localhost:3000).
 
 ```bash
-npm run build
+npm run build:vercel
 npm start
 ```
 
@@ -48,6 +48,8 @@ npm run test:sitemap
 npm run test:bitcoin
 npm run test:search
 ```
+
+`npm run build` and `npm run build:cloudflare` both produce the Cloudflare artifact. `npm run build:vercel` builds the legacy Next.js target; Vercel is not a production dependency.
 
 ### Cloudflare production releases
 

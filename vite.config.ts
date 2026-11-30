@@ -34,7 +34,7 @@ function replaceRequired(code: string, target: string | RegExp, replacement: str
 
 export default defineConfig({
   define: {
-    "process.env.VERCEL": "undefined",
+    "process.env.NEXT_PUBLIC_PORTFOLIO_WORKERS_BUILD": JSON.stringify("1"),
     "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""),
     "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(supabaseUrl),
     "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": JSON.stringify(supabaseAnonKey),

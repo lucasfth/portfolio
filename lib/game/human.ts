@@ -2,6 +2,7 @@ import "server-only";
 
 import { isSameOriginBrowser } from "./x402";
 import { runtimeEnv } from "../runtime-env";
+import { usesBotId } from "./human-platform";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TURNSTILE_HOSTS = new Set(["lucashanson.dk", "www.lucashanson.dk"]);
@@ -51,12 +52,16 @@ export type HumanCheck = "human" | "not_human" | "unavailable";
  * matching request hostname and `game_score` action. Missing or failed verification
  * fails closed. Verified bots such as signed AI agents are not human.
  */
-export async function checkHuman(request: Request): Promise<HumanCheck> {
+async function vercelBotId() {
+  const { checkBotId } = await import("botid/server");
+  return checkBotId();
+}
+
+export async function checkHuman(request: Request, botId = vercelBotId): Promise<HumanCheck> {
   if (!isSameOriginBrowser(request)) return "not_human";
-  if (process.env.VERCEL) {
+  if (usesBotId()) {
     try {
-      const { checkBotId } = await import("botid/server");
-      const result = await checkBotId();
+      const result = await botId();
       return result.isHuman && !result.isBot && !result.isVerifiedBot && !result.bypassed ? "human" : "not_human";
     } catch {
       return "unavailable";

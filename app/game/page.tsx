@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import BotId from "./BotId";
+import { usesBotId } from "@/lib/game/human-platform";
 import GameClient from "./GameClient";
 import { createChallenge } from "@/lib/game/challenge";
 import { SITE_URL } from "@/lib/content";
@@ -22,13 +23,14 @@ export const metadata: Metadata = {
 
 export default function GamePage() {
   const now = new Date();
+  const useBotId = usesBotId();
   return (
     <>
-      {Boolean(process.env.VERCEL) && <BotId />}
+      {useBotId && <BotId />}
       <GameClient
         initialChallenge={createChallenge(now)}
         initialNow={now.toISOString()}
-        useBotId={Boolean(process.env.VERCEL)}
+        useBotId={useBotId}
       />
     </>
   );

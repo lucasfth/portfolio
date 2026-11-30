@@ -38,6 +38,7 @@ const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
     CLOUDFLARE_TURNSTILE_SECRET_KEY: "fixture-turnstile-key",
     SUPABASE_URL: "https://leaderboard.test", SUPABASE_SECRET_KEY: "fixture-key",
   },
+  ratelimits: { GAME_RATE_LIMIT: { namespace_id: "27101", simple: { limit: 30, period: 10 } } },
   serviceBindings: { ASSETS(request) {
     const { pathname } = new URL(request.url);
     if (!ogAssets.has(pathname)) return new Response(null, { status: 404 });
@@ -144,6 +145,14 @@ try {
   assert.equal(verificationCalls, 2);
   assert.equal(calls.length, 5);
   console.log("Packaged Worker: Siteverify hostname binds to the request URL; already saved runs skip verification.");
+  const burst = await Promise.all(Array.from({ length: 40 }, async (_, i) => {
+    const route = i % 2 === 0 ? "play" : "scores";
+    const response = await worker.dispatchFetch(`https://www.lucashanson.dk/api/game/${route}`, { method: "POST", body: "null" });
+    return response.status;
+  }));
+  assert.ok(burst.includes(400) && burst.includes(429), JSON.stringify(burst));
+  assert.equal(calls.length, 5);
+  console.log("Packaged Worker: play and score routes share a rate limit before upstream calls.");
 } finally {
   await worker.dispose();
 }

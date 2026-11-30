@@ -44,6 +44,7 @@ export type Database = {
       game_used_runs: {
         Row: {
           run_id: string
+          settlement_receipt: Json | null
           used_at: number
         }
         Insert: {
@@ -92,6 +93,8 @@ export type Database = {
     }
     Functions: {
       claim_game_run: { Args: { p_run_id: string }; Returns: boolean }
+      claim_paid_game_run: { Args: { p_run_id: string; p_score: Json; p_network: string }; Returns: boolean }
+      finish_paid_game_run: { Args: { p_run_id: string; p_state: string; p_transaction: string | null; p_network?: string }; Returns: boolean }
       release_rejected_game_run: { Args: { p_run_id: string }; Returns: boolean }
       record_game_settlement: { Args: { p_run_id: string; p_receipt: Json }; Returns: boolean }
       record_visit:

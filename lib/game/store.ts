@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "../supabase/database.types";
 
 type Score = Tables<"game_scores">;
-type SaveScoreInput = {
+export type SaveScoreInput = {
   runId: string;
   date: Score["date"];
   normalizedNickname: Score["normalized_nickname"];
@@ -64,20 +64,39 @@ export async function fetchLeaderboard(date: string) {
   return rows.slice(0, 50).map(scoreResponse);
 }
 
-export async function claimRun(runId: string): Promise<boolean> {
-  const { data, error } = await database().rpc("claim_game_run", { p_run_id: runId });
+type Settlement = {
+  state: "pending" | "settled" | "unconfirmed";
+  transaction: string | null;
+  network: string;
+  score: SaveScoreInput;
+};
+
+export async function readSettlement(runId: string): Promise<Partial<Settlement> | null> {
+  const { data, error } = await database().from("game_used_runs").select("settlement_receipt").eq("run_id", runId).maybeSingle();
+  if (error) throw error;
+  // Legacy receipts have no score snapshot and are never eligible for automatic recovery.
+  return (data?.settlement_receipt ?? null) as Partial<Settlement> | null;
+}
+
+export async function claimRun(runId: string, score?: SaveScoreInput, network?: string): Promise<boolean> {
+  const client = database();
+  const { data, error } = score && network
+    ? await client.rpc("claim_paid_game_run", { p_run_id: runId, p_score: { ...score }, p_network: network })
+    : await client.rpc("claim_game_run", { p_run_id: runId });
   if (error) throw error;
   return data;
 }
 
 export async function releaseRejectedRun(runId: string) {
-  const { data, error } = await database().rpc("release_rejected_game_run", { p_run_id: runId });
+  const { data, error } = await database().rpc("finish_paid_game_run", {
+    p_run_id: runId, p_state: "rejected", p_transaction: null,
+  });
   if (error || !data) throw error ?? new Error("Run not released");
 }
 
-export async function recordSettlement(runId: string, state: string, transaction: string | null, network: string) {
-  const { data, error } = await database().rpc("record_game_settlement", {
-    p_run_id: runId, p_receipt: { state, transaction, network },
+export async function recordSettlement(runId: string, state: "settled" | "unconfirmed", transaction: string | null, network: string) {
+  const { data, error } = await database().rpc("finish_paid_game_run", {
+    p_run_id: runId, p_state: state, p_transaction: transaction, p_network: network,
   });
   if (error || !data) throw error ?? new Error("Settlement receipt not saved");
 }

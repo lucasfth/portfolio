@@ -25,7 +25,8 @@ const expected = rendered.filter(row => row.router === "app").flatMap(row => {
 });
 assert.deepEqual(files.sort(), expected.sort(), "Only expected public HTML/RSC may be packaged");
 for (const file of files) {
-  assert.ok(!/https?:\/\/[^\s"<>]*(?:workers\.dev|vinext\.invalid)|\/_vinext\/static-cache|"(?:runToken|access_token|refresh_token|normalizedNickname|count_scanned)"\s*:/i.test(readFileSync(`${dir}/${file}`, "utf8")), `Forbidden data in ${file}`);
+  const text = readFileSync(`${dir}/${file}`, "utf8").replaceAll('\\"', '"');
+  assert.ok(!/https?:\/\/[^\s"<>]*(?:workers\.dev|vinext\.invalid|supabase\.co\/rest\/v1)|\/_vinext\/static-cache|"(?:runToken|access_token|refresh_token|normalizedNickname|normalized_nickname|count_scanned|settlement_receipt|paymentRef|admin_reports)"\s*:/i.test(text), `Forbidden data in ${file}`);
 }
 const output = ".cloudflare/output/v1/workers/default";
 let scanned = 0;

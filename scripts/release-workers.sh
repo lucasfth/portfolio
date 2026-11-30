@@ -29,7 +29,16 @@ smoke() {
   done
   curl -fsS --max-time 15 "$site/api/og?title=Release%20${GITHUB_SHA:0:7}" -o "$tmp/og.png" &&
     python3 -c 'import sys; assert open(sys.argv[1], "rb").read(8) == b"\x89PNG\r\n\x1a\n"' "$tmp/og.png" &&
-    python3 scripts/verify-game-play.py "$site"
+    game_smoke
+}
+game_smoke() {
+  local status=0
+  python3 scripts/verify-game-play.py "$site" || status=$?
+  if [[ $status == 75 && ${baseline_game_status:-0} == 75 ]]; then
+    echo "::warning::Game validator unavailable before and after cutover; investigate Gimle."
+    return 0
+  fi
+  return "$status"
 }
 current_main
 "$cf" workers get --worker "$worker" --quiet | jq -e '.subdomain.previews_enabled == false' >/dev/null || {
@@ -53,6 +62,13 @@ message="GitHub Actions ${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
 next=$("$cf" workers versions list --worker "$worker" --quiet |
   jq -er --arg m "$message" --arg sha "$GITHUB_SHA" 'map(select(.annotations["workers/message"]==$m and .annotations["workers/tag"]==$sha)) | select(length==1) | .[0].id')
 test "$(version "$next" | shape)" = "$(shape < "$tmp/previous.json")"
+test "$(active)" = "$previous"
+baseline_game_status=0
+python3 scripts/verify-game-play.py "$site" || baseline_game_status=$?
+if [[ $baseline_game_status != 0 && $baseline_game_status != 75 ]]; then
+  echo "Unexpected baseline game failure; production traffic was not changed." >&2
+  exit 1
+fi
 test "$(active)" = "$previous"
 current_main
 promote "$next"

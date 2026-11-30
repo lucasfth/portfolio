@@ -27,5 +27,7 @@ for sentence, expected in [
     status, answer = post({'token':init['token'], 'sentence':sentence})
     result = (status, answer.get('error', answer.get('cleared')))
     print(url, result)
+    if result == (503, 'game_validation_unavailable'):
+        sys.exit(75)
     assert result == expected, (result, expected)
 assert answer['nextRule']['id'] == 'R02'

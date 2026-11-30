@@ -75,8 +75,6 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
-    env:
-      DATABASE_URL: postgresql://portfolio_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/portfolio_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -84,7 +82,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - run: |
+      - env:
+          DATABASE_URL: postgresql://portfolio_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/portfolio_test
+        run: |
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role bypassrls;'
           for migration in supabase/migrations/*game*.sql; do
             psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$migration"

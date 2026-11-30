@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 import { checkGrammar } from '../lib/game/sentence.ts';
 import { findMisspellings } from '../lib/game/spelling.ts';
 
-const key = readFileSync(process.argv[2], 'utf8').trim();
-if (!/^[a-f0-9]{64}$/.test(key)) throw new Error('Invalid validator key');
-const expected = Buffer.from(`Bearer ${key}`);
+function readKeys() {
+  const keys = readFileSync(process.argv[2], 'utf8').trim().split(/\r?\n/);
+  if (keys.length > 2 || !keys.every((key) => /^[a-f0-9]{64}$/.test(key))) throw new Error('Invalid validator keys');
+  return keys.map((key) => Buffer.from(`Bearer ${key}`));
+}
+readKeys();
 const port = Number(process.env.PORT ?? 8798);
 const warmup = 'The teacher marked the date on the classroom calendar.';
 await findMisspellings(warmup);
@@ -18,7 +21,13 @@ const server = createServer(async (req, res) => {
   };
   if (req.method !== 'POST' || (req.url !== '/' && req.url !== '/validate')) return reply(404, {});
   const auth = Buffer.from(req.headers.authorization ?? '');
-  if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) return reply(401, {});
+  let expected;
+  try { expected = readKeys(); } catch { return reply(503, {}); }
+  let matched = false;
+  for (const key of expected) {
+    if (auth.length === key.length && timingSafeEqual(auth, key)) matched = true;
+  }
+  if (!matched) return reply(401, {});
   if (active >= 4) return reply(503, {});
   active++;
   try {

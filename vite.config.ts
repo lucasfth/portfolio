@@ -8,7 +8,22 @@ import { listMarkdownFiles, readMarkdownFile } from "./lib/content-files";
 // Vite/Vinext is the Workers build path for this repo, including direct
 // `vite build` (Workers Builds). Set this before Vinext loads next.config.js.
 process.env.CLOUDFLARE = "1";
-const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+// Reject a misplaced service key before Vite can publish it in a client chunk.
+function isPublicSupabaseKey(key: string) {
+  if (/^sb_publishable_[\w-]+$/.test(key)) return true;
+  if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(key)) return false;
+  try {
+    return JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString()).role === "anon";
+  } catch {
+    return false;
+  }
+}
+if (supabaseAnonKey && !isPublicSupabaseKey(supabaseAnonKey)) {
+  throw new Error("NEXT_PUBLIC_SUPABASE_ANON_KEY must be a Supabase publishable key or anon-role JWT");
+}
 
 function replaceRequired(code: string, target: string | RegExp, replacement: string, id: string) {
   const transformed = code.replace(target, replacement);
@@ -19,7 +34,9 @@ function replaceRequired(code: string, target: string | RegExp, replacement: str
 export default defineConfig({
   define: {
     "process.env.VERCEL": "undefined",
-    "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(turnstileSiteKey),
+    "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY": JSON.stringify(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""),
+    "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(supabaseUrl),
+    "process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY": JSON.stringify(supabaseAnonKey),
     __PORTFOLIO_STATIC_PAGE_PATHS__: JSON.stringify(getStaticPagePaths()),
   },
   resolve: {

@@ -102,16 +102,17 @@ See [`cli/README.md`](./cli/README.md) for options and behavior.
 
 ## Damage Control game
 
+**Paid leaderboard entries are disabled in code.** Runtime configuration alone cannot reopen them. See the [settlement operations guide](docs/game-settlement-operations.md) for operator recovery while payments are closed and the retry procedure if they reopen.
+
 [`/game`](https://lucashanson.dk/game) is a solo sentence game with 20 rules. Rules 1 to 4 follow the UTC clock; rules 5 to 8 use an anchor word that rotates daily. The server times every run and checks every rule on its own clock, using a signed run token (`/api/game/play`). Clients never report their own progress or time. Each run can enter the leaderboard once.
 
-Agents can play over JSON; see [`/game.md`](https://lucashanson.dk/game.md). Playing is free. On Cloudflare a free leaderboard entry requires a server-verified Turnstile token for the portfolio hostname and `game_score` action. Other clients get HTTP 402 with x402 v2 payment terms if paid entries are configured. Retry a failed score save with the same valid run token and without another payment. If settlement itself could not be confirmed or durably recorded, reconcile the original transaction before paying again.
+Agents can play over JSON; see [`/game.md`](https://lucashanson.dk/game.md). Playing is free. On Cloudflare a free leaderboard entry requires a server-verified Turnstile token for the portfolio hostname and `game_score` action.
 
 Server-side environment variables (never `NEXT_PUBLIC_`):
 
 - `GAME_RUN_SECRET`: at least 32 random characters. Signs run tokens. Without it the game API returns 503.
 - `CLOUDFLARE_TURNSTILE_SECRET_KEY` and `GAME_VALIDATOR_KEY`: Worker secrets for Turnstile verification and the sentence validator, respectively. Do not copy production secrets into the public preview.
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: runtime settings for the game persistence adapter. Use the Worker bindings listed above on Cloudflare, project environment variables on Vercel, or an uncommitted `.env.local` for local development. The browser may get the same project URL as `NEXT_PUBLIC_SUPABASE_URL`, but only with the public key; never expose `SUPABASE_SECRET_KEY` as `NEXT_PUBLIC_` or commit credentials. The dedicated project is `jkelrfwaikcxughpsbqx` in `eu-west-3`; do not use the unrelated Rosbet project. Supabase CLI OAuth is separate from MCP access; authenticate the CLI interactively and never put CLI tokens in code.
-- Paid entries are disabled in code. See [settlement operations](docs/game-settlement-operations.md) for recovery and prerequisites for reopening.
 
 ### Supabase schema and types
 
@@ -157,7 +158,9 @@ generated client types do not change for that constraint-only migration.
 
 ### Configuration and security
 
-- Set **`BITCOIN_ZPUB`** as a server-only Vercel Secret for every environment where donations are enabled. For local development, use an uncommitted `.env.local`; configuration changes apply after a new deployment.
+- **Cloudflare (production):** Set `BITCOIN_ZPUB` as a secret binding on the Worker serving the site. `GET /api/bitcoin` reads the binding at request time, so do not pass it into the build.
+- **Local development:** Set `BITCOIN_ZPUB` in an uncommitted `.env.local`.
+- **Vercel (legacy only):** Set `BITCOIN_ZPUB` as a server-only project environment variable and redeploy.
 - Use an **account-level BIP84 `zpub`**, normally exported at `m/84'/0'/account'`. The service derives the external receive chain at `0/index` relative to that account. Master keys and receive-chain-only exports are rejected.
 - Use a dedicated donation wallet or account, verify its export against receive addresses, and retain its recovery information.
 - Never configure a seed phrase, `zprv`, or any private key. Do not use `NEXT_PUBLIC_` for the `zpub`, and never commit it.

@@ -30,6 +30,7 @@ jobs:
           node --test scripts/verify-game-database.test.mjs
           npm run test:turnstile
           npm run test:search
+          node --test tests/cli.test.mjs
           npm run test:bitcoin
           npm run test:radar
           npm run test:radar:admin-fallback

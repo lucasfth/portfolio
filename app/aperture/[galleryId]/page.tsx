@@ -3,8 +3,8 @@ import Markdown from "@/components/Markdown";
 import {
   getGalleries,
   getGalleryImages,
-  SITE_URL,
 } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { notFound } from "next/navigation";
 
 export function generateStaticParams() {
@@ -19,8 +19,8 @@ export async function generateMetadata({
   const { galleryId } = await params;
   const gallery = getGalleries().find((g) => g.id === galleryId);
   if (!gallery) return { title: "Gallery not found" };
-  const url = `${SITE_URL}/aperture/${galleryId}`;
-  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(
+  const url = `${PUBLIC_SITE_URL}/aperture/${galleryId}`;
+  const ogImageUrl = `${PUBLIC_SITE_URL}/api/og?title=${encodeURIComponent(
     gallery.title
   )}&subtitle=${encodeURIComponent("Lucas Hanson Photography")}`;
   return {

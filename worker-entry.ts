@@ -26,6 +26,13 @@ export default {
         return Response.json({ error: "game_rate_limit_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
     }
+    // This path runs Worker-first; retain Vinext's asset response and caching.
+    if (path === "/rss.xml" && (request.method === "GET" || request.method === "HEAD")) {
+      const response = await handler.fetch(...args);
+      const tagged = new Response(response.body, response);
+      tagged.headers.set("X-Robots-Tag", "noindex");
+      return tagged;
+    }
     return handler.fetch(...args);
   },
 };

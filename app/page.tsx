@@ -19,10 +19,10 @@ import {
   type FrontpageSection,
 } from "@/lib/content";
 import { ArrowUpRight } from "lucide-react";
-import { SITE_URL } from "@/lib/content";
+import { PUBLIC_SITE_URL, RSS_URL } from "@/lib/public-site";
 
 export const metadata = {
-  alternates: { canonical: SITE_URL },
+  alternates: { canonical: PUBLIC_SITE_URL, types: { "application/rss+xml": RSS_URL } },
 };
 
 /** Strip the leading `#` heading + the legacy profile-picture image line. */

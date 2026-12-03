@@ -1,11 +1,12 @@
 import PageHero from "@/components/PageHero";
 import BitcoinDonation from "./BitcoinDonation";
 import "./BitcoinDonation.css";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 export const metadata = {
   title: "Bitcoin donations",
   description: "An optional Bitcoin donation to support Lucas Hanson's work.",
-  alternates: { canonical: "https://lucashanson.dk/bitcoin" },
+  alternates: { canonical: `${PUBLIC_SITE_URL}/bitcoin` },
 };
 
 export default function BitcoinPage() {

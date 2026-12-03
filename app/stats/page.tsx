@@ -1,6 +1,6 @@
 import PageHero from "@/components/PageHero";
 import StatsLive from "@/components/StatsLive";
-import { SITE_URL } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { emptyOverview, fetchStatsOverview, isStatsSetupError } from "@/lib/stats/store";
 
 export const dynamic = "force-dynamic";
@@ -11,18 +11,18 @@ const DESCRIPTION =
 export const metadata = {
   title: "Stats",
   description: DESCRIPTION,
-  alternates: { canonical: `${SITE_URL}/stats` },
+  alternates: { canonical: `${PUBLIC_SITE_URL}/stats` },
   openGraph: {
     title: "Stats",
     description: DESCRIPTION,
-    url: `${SITE_URL}/stats`,
-    images: [`${SITE_URL}/api/og?title=Stats&subtitle=Lucas%20Hanson`],
+    url: `${PUBLIC_SITE_URL}/stats`,
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Stats&subtitle=Lucas%20Hanson`],
   },
   twitter: {
     card: "summary_large_image",
     title: "Stats",
     description: DESCRIPTION,
-    images: [`${SITE_URL}/api/og?title=Stats&subtitle=Lucas%20Hanson`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Stats&subtitle=Lucas%20Hanson`],
   },
 };
 

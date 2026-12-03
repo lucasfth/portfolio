@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 
 const slug = 'nokia-klaus-voice-terminal';
-const route = `https://lucashanson.dk/blog/${slug}`;
+const route = `https://www.lucashanson.dk/blog/${slug}`;
 
 test('Nokia post publishes the approved uncropped theme pair and metadata', () => {
   const doc = parseHTML(readFileSync(`.next/server/app/blog/${slug}.html`, 'utf8')).document;
@@ -15,7 +15,7 @@ test('Nokia post publishes the approved uncropped theme pair and metadata', () =
   assert.match(media.querySelector('source').getAttribute('srcSet'), /nokia-klaus-light/);
   assert.match(media.querySelector('img').getAttribute('srcSet'), /nokia-klaus-dark/);
   for (const field of ['property="og:image"', 'name="twitter:image"']) {
-    assert.equal(doc.querySelector(`meta[${field}]`).getAttribute('content'), 'https://lucashanson.dk/images/nokia-klaus-dark.png');
+    assert.equal(doc.querySelector(`meta[${field}]`).getAttribute('content'), 'https://www.lucashanson.dk/images/nokia-klaus-dark.png');
   }
   for (const el of doc.querySelectorAll('script,style')) el.remove();
   assert.match(doc.body.textContent, /He had a Nokia 6300 4G/);

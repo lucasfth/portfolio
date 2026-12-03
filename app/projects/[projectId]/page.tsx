@@ -2,7 +2,8 @@ import ThemeImage from "@/components/ThemeImage";
 import Link from "next/link";
 import Markdown from "@/components/Markdown";
 import Reveal from "@/components/Reveal";
-import { getProjects, getProject, SITE_URL } from "@/lib/content";
+import { getProjects, getProject } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { ArrowLeft } from "lucide-react";
 
 export function generateStaticParams() {
@@ -17,8 +18,8 @@ export async function generateMetadata({
   const { projectId } = await params;
   const project = getProject(projectId);
   if (!project) return { title: "Project not found" };
-  const url = `${SITE_URL}/projects/${projectId}`;
-  const ogImageUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(
+  const url = `${PUBLIC_SITE_URL}/projects/${projectId}`;
+  const ogImageUrl = `${PUBLIC_SITE_URL}/api/og?title=${encodeURIComponent(
     project.title
   )}&subtitle=${encodeURIComponent("Lucas Hanson Project")}`;
   return {
@@ -65,10 +66,10 @@ export default async function ProjectDetail({
     "@type": project.schemaType || "CreativeWork",
     name: project.title,
     description: project.description,
-    url: `${SITE_URL}/projects/${project.slug}`,
+    url: `${PUBLIC_SITE_URL}/projects/${project.slug}`,
     keywords: project.keywords?.join(", "),
     dateCreated: project.date,
-    author: { "@type": "Person", name: "Lucas Hanson", url: SITE_URL },
+    author: { "@type": "Person", name: "Lucas Hanson", url: PUBLIC_SITE_URL },
   };
 
   return (

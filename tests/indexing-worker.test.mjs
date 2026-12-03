@@ -49,7 +49,7 @@ for (const path of ["/", "/projects/fafnir", "/blog/nokia-klaus-voice-terminal",
     const doc = parseHTML(await response.text()).document;
     assert.deepEqual([...doc.querySelectorAll('link[rel="canonical"]')].map((el) => el.getAttribute("href")), [`${site}${path === "/" ? "" : path}`]);
     const openGraph = doc.querySelector('meta[property="og:url"]');
-    if (path !== "/bitcoin") assert.equal(openGraph?.getAttribute("content"), `${site}${path === "/" ? "" : path}`);
+    assert.equal(openGraph?.getAttribute("content"), `${site}${path === "/" ? "" : path}`);
     for (const el of doc.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]')) {
       assert.equal(new URL(el.getAttribute("content")).origin, site);
     }

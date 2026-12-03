@@ -1,13 +1,19 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import PageHero from "@/components/PageHero";
 import BitcoinDonation from "./BitcoinDonation";
 import "./BitcoinDonation.css";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
-export const metadata = {
-  title: "Bitcoin donations",
-  description: "An optional Bitcoin donation to support Lucas Hanson's work.",
-  alternates: { canonical: `${PUBLIC_SITE_URL}/bitcoin` },
-};
+const url = `${PUBLIC_SITE_URL}/bitcoin`;
+
+export async function generateMetadata(_: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  return {
+    title: "Bitcoin donations",
+    description: "An optional Bitcoin donation to support Lucas Hanson's work.",
+    alternates: { canonical: url },
+    openGraph: { ...(await parent).openGraph, url },
+  };
+}
 
 export default function BitcoinPage() {
   return (

@@ -5,6 +5,7 @@ export default defineConfig({
     name: process.env.PORTFOLIO_PREVIEW === "1"
       ? "lucashanson-portfolio-migration-preview"
       : "lucashanson-portfolio-trial-20261128",
+    ...(process.env.PORTFOLIO_PREVIEW === "1" ? {} : { previewUrls: false }),
     entrypoint: "./worker-entry.ts",
     compatibilityDate: "2026-11-28",
     // Temporary vinext workaround: avoid orphaned cross-request prerender promises.

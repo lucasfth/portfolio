@@ -2,4 +2,4 @@
 User-agent: *
 Disallow:
 
-Sitemap: https://lucashanson.dk/sitemap.xml
+Sitemap: https://www.lucashanson.dk/sitemap.xml

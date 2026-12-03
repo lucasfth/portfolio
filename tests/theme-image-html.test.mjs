@@ -19,7 +19,7 @@ test('Fafnir detail renders a native responsive theme pair and approved limits',
   const doc = page('projects/fafnir');
   assertPair(doc.querySelector('main picture'));
   assert.equal(doc.querySelectorAll('h1').length, 1);
-  assert.equal(doc.querySelector('link[rel=canonical]').href, 'https://lucashanson.dk/projects/fafnir');
+  assert.equal(doc.querySelector('link[rel=canonical]').href, 'https://www.lucashanson.dk/projects/fafnir');
   for (const el of doc.querySelectorAll('script,style')) el.remove();
   assert.match(doc.body.textContent, /personal projects, where a leak would not compromise anything important/);
 });

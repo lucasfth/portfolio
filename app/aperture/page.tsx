@@ -1,23 +1,24 @@
 import PageHero from "@/components/PageHero";
 import GalleryTile from "@/components/GalleryTile";
-import { getGalleries, SITE_URL } from "@/lib/content";
+import { getGalleries } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 export const metadata = {
   title: "Aperture",
   description:
     "A selection of photography — moody, minimalistic and textured.",
-  alternates: { canonical: `${SITE_URL}/aperture` },
+  alternates: { canonical: `${PUBLIC_SITE_URL}/aperture` },
   openGraph: {
     title: "Aperture",
     description: "A selection of photography — moody, minimalistic and textured.",
-    url: `${SITE_URL}/aperture`,
-    images: [`${SITE_URL}/api/og?title=Aperture&subtitle=Lucas%20Hanson%20Photography`],
+    url: `${PUBLIC_SITE_URL}/aperture`,
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Aperture&subtitle=Lucas%20Hanson%20Photography`],
   },
   twitter: {
     card: "summary_large_image",
     title: "Aperture",
     description: "A selection of photography — moody, minimalistic and textured.",
-    images: [`${SITE_URL}/api/og?title=Aperture&subtitle=Lucas%20Hanson%20Photography`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Aperture&subtitle=Lucas%20Hanson%20Photography`],
   },
 };
 

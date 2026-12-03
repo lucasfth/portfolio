@@ -1,26 +1,27 @@
 import PageHero from "@/components/PageHero";
 import PostRow from "@/components/PostRow";
 import Reveal from "@/components/Reveal";
-import { getBlogPosts, SITE_URL } from "@/lib/content";
+import { getBlogPosts } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 export const metadata = {
   title: "Blog",
   description:
     "Thoughts, experiences and insights on software development, photography and life.",
-  alternates: { canonical: `${SITE_URL}/blog` },
+  alternates: { canonical: `${PUBLIC_SITE_URL}/blog` },
   openGraph: {
     title: "Blog",
     description:
       "Thoughts, experiences and insights on software development, photography and life.",
-    url: `${SITE_URL}/blog`,
-    images: [`${SITE_URL}/api/og?title=Blog&subtitle=Lucas%20Hanson`],
+    url: `${PUBLIC_SITE_URL}/blog`,
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Blog&subtitle=Lucas%20Hanson`],
   },
   twitter: {
     card: "summary_large_image",
     title: "Blog",
     description:
       "Thoughts, experiences and insights on software development, photography and life.",
-    images: [`${SITE_URL}/api/og?title=Blog&subtitle=Lucas%20Hanson`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Blog&subtitle=Lucas%20Hanson`],
   },
 };
 

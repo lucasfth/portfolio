@@ -6,6 +6,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import Header from "@/components/Header";
 import StatsBeacon from "@/components/StatsBeacon";
 import localFont from "next/font/local";
+import { PUBLIC_SITE_URL, RSS_URL } from "@/lib/public-site";
 
 // Ordinary unmasked Obel Mono, self-hosted with its OFL license.
 const obelMono = localFont({
@@ -35,11 +36,8 @@ const sourceSans = localFont({
   variable: "--font-source-sans",
 });
 
-const SITE_URL = "https://lucashanson.dk";
-
-
 export const metadata = {
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL(PUBLIC_SITE_URL),
   title: {
     default: "Lucas Hanson | Software Engineer & Photographer",
     template: "%s | Lucas Hanson",
@@ -60,25 +58,24 @@ export const metadata = {
   },
   manifest: "/manifest.json",
   alternates: {
-    canonical: SITE_URL,
     // rss.xml is generated at build time by scripts/generateRSS.js.
-    types: { "application/rss+xml": `${SITE_URL}/rss.xml` },
+    types: { "application/rss+xml": RSS_URL },
   },
   openGraph: {
     type: "website",
-    url: SITE_URL,
+    url: PUBLIC_SITE_URL,
     siteName: "Lucas Hanson",
     title: "Lucas Hanson | Software Engineer & Photographer",
     description:
       "Software engineer and photographer in Copenhagen. Portfolio, projects and writing.",
-    images: [`${SITE_URL}/api/og?title=Lucas%20Hanson&subtitle=Software%20Engineer%20%26%20Photographer`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Lucas%20Hanson&subtitle=Software%20Engineer%20%26%20Photographer`],
   },
   twitter: {
     card: "summary_large_image",
     title: "Lucas Hanson | Software Engineer & Photographer",
     description:
       "Software engineer and photographer in Copenhagen. Portfolio, projects and writing.",
-    images: [`${SITE_URL}/api/og?title=Lucas%20Hanson&subtitle=Software%20Engineer%20%26%20Photographer`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Lucas%20Hanson&subtitle=Software%20Engineer%20%26%20Photographer`],
   },
 };
 

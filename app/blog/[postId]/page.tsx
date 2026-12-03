@@ -2,7 +2,8 @@ import ThemeImage from "@/components/ThemeImage";
 import Link from "next/link";
 import Markdown from "@/components/Markdown";
 import BlogComments from "./BlogComments";
-import { getBlogPosts, getBlogPost, SITE_URL } from "@/lib/content";
+import { getBlogPosts, getBlogPost } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { ArrowLeft } from "lucide-react";
 
 export function generateStaticParams() {
@@ -20,18 +21,18 @@ export async function generateMetadata({
 
   const heroImage = post.image || post.imageDark || post.imageLight;
   const ogImageUrl = heroImage
-    ? new URL(heroImage, SITE_URL).href
-    : `${SITE_URL}/api/og?title=${encodeURIComponent(post.title)}&subtitle=${encodeURIComponent("Lucas Hanson Blog")}`;
+    ? new URL(heroImage, PUBLIC_SITE_URL).href
+    : `${PUBLIC_SITE_URL}/api/og?title=${encodeURIComponent(post.title)}&subtitle=${encodeURIComponent("Lucas Hanson Blog")}`;
 
   return {
     title: post.title,
     description: post.description,
     keywords: post.keywords,
-    alternates: { canonical: `${SITE_URL}/blog/${postId}` },
+    alternates: { canonical: `${PUBLIC_SITE_URL}/blog/${postId}` },
     openGraph: {
       title: post.title,
       description: post.description,
-      url: `${SITE_URL}/blog/${postId}`,
+      url: `${PUBLIC_SITE_URL}/blog/${postId}`,
       images: [ogImageUrl],
     },
     twitter: {

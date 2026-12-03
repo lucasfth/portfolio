@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PUBLIC_SITE_URL, RSS_URL } from "../lib/public-site.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const SITE_URL = "https://lucashanson.dk";
+// Keep the original permalink IDs so readers do not see old posts as new.
+const GUID_ORIGIN = "https://lucashanson.dk";
 const CONTENT_DIR = path.join(__dirname, "..", "public", "content", "blog");
 
 /**
@@ -84,9 +86,9 @@ const generateRSS = () => {
       blogPosts.push({
         title,
         description,
-        link: `${SITE_URL}/blog/${slug}`,
+        link: `${PUBLIC_SITE_URL}/blog/${slug}`,
         pubDate,
-        guid: `${SITE_URL}/blog/${slug}`,
+        guid: `${GUID_ORIGIN}/blog/${slug}`,
       });
     }
   }
@@ -101,8 +103,8 @@ const generateRSS = () => {
       <channel>
         <title>Lucas Hanson's Blog</title>
         <description>Software development, photography, and personal insights</description>
-        <link>${SITE_URL}/blog</link>
-        <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml"/>
+        <link>${PUBLIC_SITE_URL}/blog</link>
+        <atom:link href="${RSS_URL}" rel="self" type="application/rss+xml"/>
         <language>en-us</language>
         <lastBuildDate>${now}</lastBuildDate>
         <pubDate>${now}</pubDate>

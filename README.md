@@ -77,7 +77,11 @@ Next.js generates `/sitemap.xml` during a production build. Static public pages 
 
 Static page discovery skips URL subtrees listed in `lib/sitemap.ts`, such as `/admin`. Add a non-indexable static page to that list only if the file scan would otherwise include it. The scan does not read page metadata, and the list does not filter URLs from content collections.
 
-Blog posts, projects, and photography galleries are expanded from their content collections. `public/robots.txt` advertises the sitemap. Rebuild and deploy after adding a page or changing content.
+Blog posts, projects, and photography galleries are expanded from their content collections. Public page metadata, sitemap URLs, and the `public/robots.txt` sitemap pointer use `https://www.lucashanson.dk`, the destination of the apex redirect. This is not a change to API, auth, payment, or authored links.
+
+The Cloudflare Worker sets `X-Robots-Tag: noindex` only on `/rss.xml` GET/HEAD responses. The feed remains crawlable and readable, with its original item IDs. `/admin` already declares `noindex, nofollow` in its page metadata.
+
+After `npm run build`, run `node --test tests/indexing-worker.test.mjs` to check the packaged Worker’s public canonicals, sitemap, robots, and feed locally. This does not verify a deployment or search-engine reindexing.
 
 ## Public API
 

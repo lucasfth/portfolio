@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import PageHero from "@/components/PageHero";
-import { SITE_URL } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { getRadarEdition, radarEditionStale, type RadarEdition } from "@/lib/radar/publication";
 
 type RadarItem = RadarEdition["items"][number];
@@ -14,18 +14,18 @@ const DESCRIPTION =
 export const metadata = {
   title: "Radar",
   description: DESCRIPTION,
-  alternates: { canonical: `${SITE_URL}/radar` },
+  alternates: { canonical: `${PUBLIC_SITE_URL}/radar` },
   openGraph: {
     title: "Radar",
     description: DESCRIPTION,
-    url: `${SITE_URL}/radar`,
-    images: [`${SITE_URL}/api/og?title=Radar&subtitle=Lucas%20Hanson`],
+    url: `${PUBLIC_SITE_URL}/radar`,
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Radar&subtitle=Lucas%20Hanson`],
   },
   twitter: {
     card: "summary_large_image",
     title: "Radar",
     description: DESCRIPTION,
-    images: [`${SITE_URL}/api/og?title=Radar&subtitle=Lucas%20Hanson`],
+    images: [`${PUBLIC_SITE_URL}/api/og?title=Radar&subtitle=Lucas%20Hanson`],
   },
 };
 

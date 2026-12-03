@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
-import { getBlogPosts, getProjects, getGalleries, SITE_URL } from "@/lib/content";
+import { getBlogPosts, getProjects, getGalleries } from "@/lib/content";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { getStaticPagePaths } from "@/lib/sitemap";
 
 /**
@@ -16,26 +17,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const galleries = getGalleries();
 
   const base: MetadataRoute.Sitemap = getStaticPagePaths().map((path) => ({
-    url: path === "/" ? SITE_URL : `${SITE_URL}${path}`,
+    url: path === "/" ? PUBLIC_SITE_URL : `${PUBLIC_SITE_URL}${path}`,
     changeFrequency: "weekly",
     priority: path === "/" ? 1.0 : 0.8,
   }));
 
   const projectUrls: MetadataRoute.Sitemap = projects.map((p) => ({
-    url: `${SITE_URL}/projects/${p.slug}`,
+    url: `${PUBLIC_SITE_URL}/projects/${p.slug}`,
     lastModified: p.date ? new Date(`${p.date}T00:00:00Z`) : new Date(),
     changeFrequency: "monthly",
     priority: 0.7,
   }));
 
   const galleryUrls: MetadataRoute.Sitemap = galleries.map((g) => ({
-    url: `${SITE_URL}/aperture/${g.id}`,
+    url: `${PUBLIC_SITE_URL}/aperture/${g.id}`,
     changeFrequency: "monthly",
     priority: 0.7,
   }));
 
   const blogUrls: MetadataRoute.Sitemap = posts.map((p) => ({
-    url: `${SITE_URL}/blog/${p.slug}`,
+    url: `${PUBLIC_SITE_URL}/blog/${p.slug}`,
     lastModified: p.date ? new Date(`${p.date}T00:00:00Z`) : new Date(),
     changeFrequency: "yearly",
     priority: 0.7,

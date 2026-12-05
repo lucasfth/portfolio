@@ -190,4 +190,4 @@ npm install
 npm run dev
 ```
 
-Before deploying a fork, replace the hardcoded domain references, including those in `package.json`, `CNAME`, and `scripts/generateRSS.js`. Review the repository for any additional site-specific URLs.
+Before deploying a fork, replace the hardcoded domain references, including those in `public/CNAME` and `scripts/generateRSS.js`. Review the repository for any additional site-specific URLs.

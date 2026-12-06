@@ -190,4 +190,4 @@ npm install
 npm run dev
 ```
 
-Before deploying a fork, replace the hardcoded domain references, including those in `public/CNAME` and `scripts/generateRSS.js`. Review the repository for any additional site-specific URLs.
+Before deploying a fork, set the canonical URL via `PUBLIC_SITE_URL` in `lib/public-site.js` and update the domain references in `public/CNAME` and `scripts/generateRSS.js`. Review the repository for any additional site-specific URLs.

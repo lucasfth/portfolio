@@ -30,7 +30,7 @@
   "dependencies": {
     "@scure/base": "2.4.0",
     "@scure/bip32": "2.4.0",
-    "@supabase/supabase-js": "^2.118.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@vercel/og": "^1.0.3",
     "@vinext/cloudflare": "^1.5.0",
     "ascii-reveal": "github:quanhoangindex/ascii-reveal",

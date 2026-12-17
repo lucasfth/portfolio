@@ -7,7 +7,7 @@ export function GET() {
   const now = new Date();
   const bucketEndsAt = Math.floor(now.getTime() / 300_000 + 1) * 300_000;
   return Response.json(
-    { ...createChallenge(now), changesAt: new Date(bucketEndsAt).toISOString(), howToPlay: "https://lucashanson.dk/game.md" },
+    { ...createChallenge(now), changesAt: new Date(bucketEndsAt).toISOString(), howToPlay: "https://www.lucashanson.dk/game.md" },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

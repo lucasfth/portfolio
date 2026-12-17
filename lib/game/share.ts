@@ -6,7 +6,7 @@ export interface ShareInput {
   rank: number | null;
 }
 
-export const GAME_URL = "https://lucashanson.dk/game";
+export const GAME_URL = "https://www.lucashanson.dk/game";
 
 export function formatShareTime(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1_000));

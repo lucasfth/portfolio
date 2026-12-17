@@ -15,7 +15,7 @@ const spec = {
       "Errors: REST endpoints answer `{ \"error\": { \"code\", \"message\" } }` (see `ApiError`). The Damage Control game endpoints answer the flat shape `{ \"error\": \"<code>\", \"message\": ..., ...details }` (see `GameError`). Every 4xx and 5xx response carries a machine-readable code.",
     ].join("\n"),
   },
-  servers: [{ url: "https://lucashanson.dk" }],
+  servers: [{ url: "https://www.lucashanson.dk" }],
   tags: [
     { name: "search", description: "Search public pages." },
     { name: "markdown", description: "Pages as Markdown." },
@@ -366,7 +366,7 @@ const spec = {
             description: "All 20 rules in order.",
           },
           changesAt: { type: "string", format: "date-time", description: "When the 5-minute bucket (and rules 1 to 4) changes." },
-          howToPlay: { type: "string", format: "uri", description: "The agent guide, https://lucashanson.dk/game.md." },
+          howToPlay: { type: "string", format: "uri", description: "The agent guide, https://www.lucashanson.dk/game.md." },
         },
         additionalProperties: false,
       },

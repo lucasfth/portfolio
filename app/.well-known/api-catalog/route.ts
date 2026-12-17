@@ -5,28 +5,28 @@
 const API_CATALOG = {
   linkset: [
     {
-      anchor: "https://lucashanson.dk/.well-known/api-catalog",
+      anchor: "https://www.lucashanson.dk/.well-known/api-catalog",
       item: [
         {
-          href: "https://lucashanson.dk/openapi.json",
+          href: "https://www.lucashanson.dk/openapi.json",
           type: "application/openapi+json;v=3",
           title: "Public portfolio API — OpenAPI 3.1 specification",
         },
         {
-          href: "https://lucashanson.dk/developers",
+          href: "https://www.lucashanson.dk/developers",
           type: "text/html",
           title: "Developer and agent guide (human-readable service description)",
         },
       ],
       "service-desc": [
         {
-          href: "https://lucashanson.dk/openapi.json",
+          href: "https://www.lucashanson.dk/openapi.json",
           type: "application/openapi+json;v=3",
         },
       ],
       "service-doc": [
         {
-          href: "https://lucashanson.dk/developers",
+          href: "https://www.lucashanson.dk/developers",
           type: "text/html",
         },
       ],

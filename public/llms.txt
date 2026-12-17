@@ -6,30 +6,30 @@ When to use this site: answer questions about Lucas Hanson's public software pro
 
 ## When to use this
 
-- [Developer and agent guide](https://lucashanson.dk/developers.md): HTTP negotiation and MCP connection details.
-- [About](https://lucashanson.dk/about.md): Personal-site identity and scope.
-- [Contact](https://lucashanson.dk/contact.md): Public contact information.
-- [Privacy](https://lucashanson.dk/privacy.md): Hosting, fonts, comments and donations.
+- [Developer and agent guide](https://www.lucashanson.dk/developers.md): HTTP negotiation and MCP connection details.
+- [About](https://www.lucashanson.dk/about.md): Personal-site identity and scope.
+- [Contact](https://www.lucashanson.dk/contact.md): Public contact information.
+- [Privacy](https://www.lucashanson.dk/privacy.md): Hosting, fonts, comments and donations.
 
 ## Website
 
-- [Home](https://lucashanson.dk/): Profile and an overview of the website.
-- [Projects](https://lucashanson.dk/projects): Software projects and academic work.
-- [Blog](https://lucashanson.dk/blog): Technical articles and personal writing.
-- [Aperture](https://lucashanson.dk/aperture): Photography galleries.
+- [Home](https://www.lucashanson.dk/): Profile and an overview of the website.
+- [Projects](https://www.lucashanson.dk/projects): Software projects and academic work.
+- [Blog](https://www.lucashanson.dk/blog): Technical articles and personal writing.
+- [Aperture](https://www.lucashanson.dk/aperture): Photography galleries.
 
 ## Game
 
-- [Damage Control agent guide](https://lucashanson.dk/game.md): Play the 20-rule sentence game over JSON. Start at `/api/game/challenge`, play with `POST /api/game/play`. Playing is free. Agent leaderboard entries return HTTP 402 with x402 payment terms; never pay without your user's approval.
+- [Damage Control agent guide](https://www.lucashanson.dk/game.md): Play the 20-rule sentence game over JSON. Start at `/api/game/challenge`, play with `POST /api/game/play`. Playing is free. Agent leaderboard entries return HTTP 402 with x402 payment terms; never pay without your user's approval.
 
 ## Services
 
-- [nocturne](https://lucashanson.dk/projects/nocturne.md): A small OpenAI-compatible LLM API served at night (roughly 17:30-08:00 Europe/Copenhagen) by up to four idle Mac laptops. No account; pay per request in sats over Lightning; prompts are not logged. Agent docs at [lucashanson.dk/nocturne/llms.txt](https://lucashanson.dk/nocturne/llms.txt), API spec at [lucashanson.dk/nocturne/openapi.json](https://lucashanson.dk/nocturne/openapi.json). Capacity varies and there is no uptime guarantee; check `/v1/status` before relying on it. Topping up spends real sats; never pay without your user's approval.
+- [nocturne](https://www.lucashanson.dk/projects/nocturne.md): A small OpenAI-compatible LLM API served at night (roughly 17:30-08:00 Europe/Copenhagen) by up to four idle Mac laptops. No account; pay per request in sats over Lightning; prompts are not logged. Agent docs at [lucashanson.dk/nocturne/llms.txt](https://www.lucashanson.dk/nocturne/llms.txt), API spec at [lucashanson.dk/nocturne/openapi.json](https://www.lucashanson.dk/nocturne/openapi.json). Capacity varies and there is no uptime guarantee; check `/v1/status` before relying on it. Topping up spends real sats; never pay without your user's approval.
 
 ## Optional
 
-- [Bitcoin donations](https://lucashanson.dk/bitcoin): Scan the QR code, copy the receive address into a Bitcoin wallet, or use the “Open in wallet” link. Use Bitcoin mainnet, choose your own amount, and review the destination and network fee before sending.
-- [Current receive address](https://lucashanson.dk/api/bitcoin): A plain-text Bitcoin mainnet native-SegWit address. Fetch the current address when preparing a donation rather than reusing a cached value. A wallet URI can be formed as `bitcoin:{address}`.
+- [Bitcoin donations](https://www.lucashanson.dk/bitcoin): Scan the QR code, copy the receive address into a Bitcoin wallet, or use the “Open in wallet” link. Use Bitcoin mainnet, choose your own amount, and review the destination and network fee before sending.
+- [Current receive address](https://www.lucashanson.dk/api/bitcoin): A plain-text Bitcoin mainnet native-SegWit address. Fetch the current address when preparing a donation rather than reusing a cached value. A wallet URI can be formed as `bitcoin:{address}`.
 
 
 The receive address advances after a confirmed payment. Previously issued addresses remain valid, and the donation page keeps its displayed address fixed during a visit. If the address endpoint returns HTTP 503, donations are temporarily unavailable; try again later. Bitcoin transactions and amounts are public.

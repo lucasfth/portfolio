@@ -1,4 +1,5 @@
 import handler from "vinext/server/fetch-handler";
+import { PUBLIC_SITE_URL } from "./lib/public-site";
 
 export default {
   async fetch(...args: Parameters<typeof handler.fetch>) {
@@ -25,6 +26,19 @@ export default {
       } catch {
         return Response.json({ error: "game_rate_limit_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
       }
+    }
+    // Agent-facing .md mirrors are alternate representations of the HTML
+    // page. Declare the canonical HTML URL so crawlers consolidate the
+    // duplicate family into the HTML page instead of keeping both.
+    if ((request.method === "GET" || request.method === "HEAD") && /\.md$/iu.test(path)) {
+      const response = await handler.fetch(...args);
+      if (response.status !== 200) return response;
+      const htmlPath = path === "/index.md" ? "" : path.slice(0, -3);
+      const tagged = new Response(response.body, response);
+      const existing = response.headers.get("Link");
+      const canonical = `<${PUBLIC_SITE_URL}${htmlPath}>; rel="canonical"`;
+      tagged.headers.set("Link", existing ? `${existing}, ${canonical}` : canonical);
+      return tagged;
     }
     // This path runs Worker-first; retain Vinext's asset response and caching.
     if (path === "/rss.xml" && (request.method === "GET" || request.method === "HEAD")) {

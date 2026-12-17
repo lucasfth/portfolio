@@ -15,7 +15,7 @@ import { listMarkdownFiles, readMarkdownFile } from "./content-files";
 import galleryManifest from "./gallery-manifest.json";
 import type { ThemeImageSources } from "./theme-image";
 
-export const SITE_URL = "https://lucashanson.dk";
+export const SITE_URL = "https://www.lucashanson.dk";
 
 
 

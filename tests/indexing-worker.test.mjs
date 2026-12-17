@@ -101,3 +101,41 @@ test("RSS returns noindex on GET and HEAD", async () => {
   assert.equal(head.headers.get("x-robots-tag"), "noindex");
   assert.equal(await head.text(), "");
 });
+
+test(".md mirrors declare the canonical HTML URL", async () => {
+  const cases = [
+    ["/index.md", site],
+    ["/about.md", `${site}/about`],
+    ["/blog/first-post.md", `${site}/blog/first-post`],
+  ];
+  for (const [mdPath, canonical] of cases) {
+    const response = await get(mdPath);
+    const link = response.headers.get("link") ?? "";
+    assert.ok(
+      link.includes(`<${canonical}>; rel="canonical"`),
+      `${mdPath}: Link header is missing the canonical declaration: ${link}`,
+    );
+  }
+});
+
+test("discovery documents stay on the www host", async () => {
+  const llms = await get("/llms.txt");
+  assert.doesNotMatch(await llms.text(), /https:\/\/lucashanson\.dk/);
+  const catalog = await get("/.well-known/api-catalog");
+  assert.doesNotMatch(await catalog.text(), /https:\/\/lucashanson\.dk/);
+  const openapi = await get("/openapi.json");
+  const spec = JSON.parse(await openapi.text());
+  for (const server of spec.servers ?? []) {
+    assert.equal(new URL(server.url).host, "www.lucashanson.dk");
+  }
+});
+
+test("rendered content links stay on the www host", async () => {
+  for (const path of ["/", "/projects/nocturne", "/blog", "/developers"]) {
+    const response = await get(path);
+    const doc = parseHTML(await response.text()).document;
+    const bareApex = [...doc.querySelectorAll('a[href^="https://lucashanson.dk"]')]
+      .map((el) => el.getAttribute("href"));
+    assert.deepEqual(bareApex, [], `${path} still links to the apex host`);
+  }
+});

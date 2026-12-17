@@ -13,7 +13,7 @@ schemaType: WebAPI
 
 Laptops sit idle most of the night. nocturne puts them to work: a small LLM API served by up to four Mac laptops that opens in the evening, closes in the morning and charges per request in sats.
 
-**Try it:** [lucashanson.dk/nocturne](https://lucashanson.dk/nocturne)
+**Try it:** [lucashanson.dk/nocturne](https://www.lucashanson.dk/nocturne)
 
 ## What you get
 
@@ -33,4 +33,4 @@ Laptops sit idle most of the night. nocturne puts them to work: a small LLM API 
 
 A small coordinator takes requests and hands each one to an eligible worker. Workers only take jobs while idle, cool, and plugged in or above 20% battery, and they check in constantly. If a machine drops out mid-request, the request is retried once on another machine; streamed requests are not retried and stop with an error instead. Credits are reserved before a request runs and settled on the actual token count, so a failed request costs nothing. Prices are fixed per token in DKK and charged in sats at the current BTC rate. When Danish electricity gets expensive enough that a request would cost more in power than it earns, the service pauses instead of running at a loss.
 
-Pricing, live status, the model name and the API reference are on the [service page](https://lucashanson.dk/nocturne).
+Pricing, live status, the model name and the API reference are on the [service page](https://www.lucashanson.dk/nocturne).

@@ -74,7 +74,7 @@ Start with [llms.txt](/llms.txt) for when-to-use guidance, or [sitemap.xml](/sit
 
 ## Read-only MCP
 
-Connect a Streamable HTTP MCP client to \`https://lucashanson.dk/mcp\`. No authentication is required for this public, read-only service. It supports protocol version \`2025-06-18\`, JSON responses to POST, and no standalone SSE stream (GET returns 405). Send Accept headers for both \`application/json\` and \`text/event-stream\`. The transport is stateless and issues no session IDs. Initialize before calling tools and send the MCP-Protocol-Version header on subsequent requests. Missing version headers use the compatible 2025-03-26 fallback. The tools are \`list_pages\` and \`read_page\`; the latter accepts a local page path, not an arbitrary URL. No private infrastructure, payment operations or email actions are exposed.
+Connect a Streamable HTTP MCP client to \`https://www.lucashanson.dk/mcp\`. No authentication is required for this public, read-only service. It supports protocol version \`2025-06-18\`, JSON responses to POST, and no standalone SSE stream (GET returns 405). Send Accept headers for both \`application/json\` and \`text/event-stream\`. The transport is stateless and issues no session IDs. Initialize before calling tools and send the MCP-Protocol-Version header on subsequent requests. Missing version headers use the compatible 2025-03-26 fallback. The tools are \`list_pages\` and \`read_page\`; the latter accepts a local page path, not an arbitrary URL. No private infrastructure, payment operations or email actions are exposed.
 
 ## Damage Control game
 
@@ -85,7 +85,7 @@ Agents can play the [Damage Control](/game) sentence game over a JSON API. Read 
 };
 
 
-export const gameGuide = `Damage Control is a solo sentence game. Write one sentence that satisfies 20 escalating rules. Rules 1 to 4 follow the UTC clock and change every five minutes. Rules 5 to 8 use an anchor word that changes every UTC day. Humans play at [/game](https://lucashanson.dk/game).
+export const gameGuide = `Damage Control is a solo sentence game. Write one sentence that satisfies 20 escalating rules. Rules 1 to 4 follow the UTC clock and change every five minutes. Rules 5 to 8 use an anchor word that changes every UTC day. Humans play at [/game](https://www.lucashanson.dk/game).
 
 ## Play over HTTP
 
@@ -121,12 +121,12 @@ export function publicPages(): { path: string; title: string; body: string }[] {
     ...posts.map(p => ({ path: `/blog/${p.slug}`, title: p.title, body: p.body })),
     ...galleries.map(g => ({ path: `/aperture/${g.id}`, title: g.title, body: `${g.description}\n\n${g.imageCount} photographs. [View gallery](${SITE_URL}/aperture/${encodeURIComponent(g.id)})\n\n${g.afterword || ""}` })),
     { path: "/game", title: "Damage Control: agent guide", body: gameGuide },
-    { path: "/bitcoin", title: "Bitcoin donations", body: "Donations are optional. See [the donation page](https://lucashanson.dk/bitcoin) for the current address and instructions. Fetch [the current receive address](https://lucashanson.dk/api/bitcoin) immediately before preparing a donation. Never send a payment without the user's explicit approval. Bitcoin transactions and amounts are public." },
+    { path: "/bitcoin", title: "Bitcoin donations", body: "Donations are optional. See [the donation page](https://www.lucashanson.dk/bitcoin) for the current address and instructions. Fetch [the current receive address](https://www.lucashanson.dk/api/bitcoin) immediately before preparing a donation. Never send a payment without the user's explicit approval. Bitcoin transactions and amounts are public." },
   ];
 }
 
 export function markdownPage(path: string): { status: number; body: string } {
   const page = publicPages().find(p => p.path === path);
-  if (!page) return { status: 404, body: "# Page not found\n\nThe requested page does not exist on Lucas Hanson's website. Find public pages in [llms.txt](https://lucashanson.dk/llms.txt) or the [sitemap](https://lucashanson.dk/sitemap.xml).\n" };
+  if (!page) return { status: 404, body: "# Page not found\n\nThe requested page does not exist on Lucas Hanson's website. Find public pages in [llms.txt](https://www.lucashanson.dk/llms.txt) or the [sitemap](https://www.lucashanson.dk/sitemap.xml).\n" };
   return { status: 200, body: `# ${page.title}\n\n${page.body.replace(/^# .+$/m, "").trim()}\n` };
 }

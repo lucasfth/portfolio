@@ -69,7 +69,7 @@
     "linkedom": "^0.18.15",
     "miniflare": "5.20261127.0-beta",
     "server-only": "^0.0.1",
-    "supabase": "^2.122.0",
+    "supabase": "^3.7.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.1.2",

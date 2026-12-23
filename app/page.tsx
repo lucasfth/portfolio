@@ -2,173 +2,187 @@ import ThemeImage from "@/components/ThemeImage";
 import { person } from "@/lib/agent-content";
 import Link from "next/link";
 import Hero from "@/components/Hero";
-import SectionHeading from "@/components/SectionHeading";
-import Reveal from "@/components/Reveal";
-import Markdown from "@/components/Markdown";
-import ExperienceTimeline from "@/components/ExperienceTimeline";
-import ProjectShowcase from "@/components/ProjectShowcase";
-import PostRow from "@/components/PostRow";
-import HomeGalleries from "@/components/HomeGalleries";
 import {
   getFrontpage,
-  parseFrontpage,
   getProjects,
   getBlogPosts,
-  getGalleries,
-  getGalleryImages,
-  type FrontpageSection,
 } from "@/lib/content";
-import { ArrowUpRight } from "lucide-react";
 import { PUBLIC_SITE_URL, RSS_URL } from "@/lib/public-site";
 
 export const metadata = {
   alternates: { canonical: PUBLIC_SITE_URL, types: { "application/rss+xml": RSS_URL } },
 };
 
-/** Strip the leading `#` heading + the legacy profile-picture image line. */
-function introText(markdown: string): string {
-  return markdown
-    .split("\n")
-    .filter(
-      (l) =>
-        !l.trim().startsWith("#") && !/^!\s*\[profile picture\]/i.test(l.trim())
-    )
-    .join("\n")
-    .trim();
-}
-
-function Section({
-  section,
-  index,
-}: {
-  section: FrontpageSection;
-  index: string;
-}) {
-  return (
-    <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-24">
-      <SectionHeading index={index} title={section.title} />
-      {section.entries.length > 0 ? (
-        <ExperienceTimeline entries={section.entries} />
-      ) : (
-        <div className="max-w-3xl">
-          <Markdown>{section.content}</Markdown>
-        </div>
-      )}
-    </section>
-  );
+function formatDate(iso: string): string {
+  if (!iso || iso === "1970-01-01") return "";
+  const d = new Date(`${iso}T00:00:00`);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default async function Home() {
   const front = getFrontpage();
-  const { intro, sections } = parseFrontpage(front.body);
   const projects = getProjects().slice(0, 4);
-  const posts = getBlogPosts().slice(0, 3);
-  const galleries = getGalleries();
-  const galleryImages = await Promise.all(
-    galleries.map((g) => getGalleryImages(g.id))
-  );
+  const posts = getBlogPosts();
 
-  const aboutSections = sections.filter((s) =>
-    ["IT Work experience", "Volunteering", "Writing", "Languages", "Education"].includes(
-      s.title
-    )
-  );
+  const featuredPosts = posts.slice(0, 3);
+  const remainingPosts = posts.slice(3);
 
-  let sectionCounter = 0;
-  const nextIndex = () => `0${++sectionCounter}`;
+  const aperturePhotos = [
+    { id: "urban", title: "Urban", src: "/images/urban/DSCF1786.jpg" },
+    { id: "nature", title: "Nature", src: "/images/nature/DSCF2081.jpg" },
+    { id: "snow", title: "Snow", src: "/images/snow/DSCF5101-1.jpg" },
+  ];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
-      <Hero name={front.name} tagline={front.tagline} heroImage={front.heroImage} heroImageLight={front.heroImageLight} heroImageDark={front.heroImageDark} />
 
-      {/* Projects (auto-discovered) */}
-      {projects.length > 0 && (
-        <section id="projects" className="mx-auto w-full max-w-6xl scroll-mt-28 px-6 py-16 sm:py-24">
-          <SectionHeading
-            index={nextIndex()}
-            title="Selected projects"
-            description="Software, systems and research I have worked on."
-          />
-          <ProjectShowcase projects={projects.map(({slug,title,tagline,image,imageLight,imageDark,tags}) => ({slug,title,tagline,image,imageLight,imageDark,tags}))} />
-          <Reveal className="mt-10">
-            <Link
-              href="/projects"
-              className="group inline-flex min-h-8 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              All projects
-              <ArrowUpRight
-                size={16}
-                className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-              />
+      <div className="fn-column">
+        {/* Hero */}
+        <Hero tagline={front.tagline} heroImage={front.heroImage} heroImageLight={front.heroImageLight} heroImageDark={front.heroImageDark} />
+
+        {/* Writing — latest three tight dated ruled rows */}
+        {featuredPosts.length > 0 && (
+          <section className="fn-section" id="writing">
+            <h2 className="fn-section-title">Writing</h2>
+            <div className="fn-ruled-list">
+              {featuredPosts.map((post) => {
+                const date = formatDate(post.date);
+                return (
+                  <Link
+                    key={post.slug}
+                    href={`/blog/${encodeURIComponent(post.slug)}`}
+                    className="fn-post-row"
+                  >
+                    <div className="fn-post-content">
+                      <h3 className="fn-post-title">{post.title}</h3>
+                      {post.description && (
+                        <p className="fn-post-desc">{post.description}</p>
+                      )}
+                    </div>
+                    {date && (
+                      <time dateTime={post.date} className="fn-post-date">
+                        {date}
+                      </time>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+            <Link href="/blog" className="fn-archive-link">
+              All posts
             </Link>
-          </Reveal>
-        </section>
-      )}
+          </section>
+        )}
 
-      {/* Blog (auto-discovered) */}
-      {posts.length > 0 && (
-        <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-24">
-          <SectionHeading
-            index={nextIndex()}
-            title="Latest writing"
-            description="Notes on software, self-hosting and the tools I use."
-          />
-          <div>
-            {posts.map((post, i) => (
-              <Reveal key={post.slug} delay={i * 60}>
-                <PostRow post={{ ...post, body: "" }} index={i} />
-              </Reveal>
+        {/* Aperture — urban, nature, snow linked to original photos */}
+        <section className="fn-section" id="aperture">
+          <h2 className="fn-section-title">Aperture</h2>
+          <div className="fn-aperture-strip">
+            {aperturePhotos.map((photo) => (
+              <Link
+                key={photo.id}
+                href={`/aperture/${encodeURIComponent(photo.id)}`}
+                className="fn-aperture-tile"
+              >
+                <img
+                  src={photo.src}
+                  alt=""
+                  width={400}
+                  height={267}
+                  className="fn-aperture-image"
+                />
+                <span className="fn-aperture-label">{photo.title}</span>
+              </Link>
             ))}
           </div>
-          <Reveal className="mt-10">
-            <Link
-              href="/blog"
-              className="group inline-flex min-h-8 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              All posts
-              <ArrowUpRight
-                size={16}
-                className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-              />
-            </Link>
-          </Reveal>
+          <Link href="/aperture" className="fn-archive-link">
+            All photographs
+          </Link>
         </section>
-      )}
 
-      {/* About */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-16 sm:py-24">
-        <SectionHeading index={nextIndex()} title="About me" />
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,340px)_1fr] md:gap-16">
-          {(front.profileImage || front.profileImageLight || front.profileImageDark) && (
-            <Reveal>
-              <div className="relative aspect-square w-full max-w-[340px] overflow-hidden rounded-3xl border border-border">
-                <ThemeImage
-                  image={front.profileImage} imageLight={front.profileImageLight} imageDark={front.profileImageDark}
-                  alt="Portrait of Lucas Hanson"
-                  fill
-                  sizes="340px"
-                  className="object-cover"
-                  style={{ filter: "grayscale(100%) contrast(1.05)" }}
-                />
-                <div className="absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10" />
-              </div>
-            </Reveal>
-          )}
-          <Reveal delay={80}>
-            <div className="text-base leading-relaxed text-foreground/90">
-              <Markdown>{introText(intro)}</Markdown>
+        {/* Projects — compact thumb/name/description rows with archive links */}
+        {projects.length > 0 && (
+          <section className="fn-section" id="projects">
+            <h2 className="fn-section-title">Projects</h2>
+            <div className="fn-ruled-list">
+              {projects.map((project) => (
+                <article key={project.slug} className="fn-project-row">
+                  {(project.image || project.imageLight || project.imageDark) && (
+                    <Link
+                      href={`/projects/${encodeURIComponent(project.slug)}`}
+                      className="fn-project-thumb-link"
+                      aria-label={project.title}
+                    >
+                      <ThemeImage
+                        image={project.image}
+                        imageLight={project.imageLight}
+                        imageDark={project.imageDark}
+                        alt=""
+                        width={64}
+                        height={64}
+                        sizes="64px"
+                        className="fn-project-thumb"
+                      />
+                    </Link>
+                  )}
+                  <div className="fn-project-info">
+                    <h3 className="fn-project-title">
+                      <Link href={`/projects/${encodeURIComponent(project.slug)}`}>
+                        {project.title}
+                      </Link>
+                    </h3>
+                    <p className="fn-project-desc">{project.description}</p>
+                  </div>
+                </article>
+              ))}
             </div>
-          </Reveal>
-        </div>
-      </section>
+            <Link href="/projects" className="fn-archive-link">
+              All projects
+            </Link>
+          </section>
+        )}
 
-      {aboutSections.map((s) => (
-        <Section key={s.title} section={s} index={nextIndex()} />
-      ))}
-
-
-      <HomeGalleries galleries={galleries.map(({id,title},i) => ({id,title,imageCount:galleryImages[i].length}))} galleryImages={galleryImages.map(images => images.slice(0,2).map(({src,alt}) => ({src,alt})))} index={nextIndex()} />
+        {/* Writing archive — native details disclosure with remaining posts */}
+        {remainingPosts.length > 0 && (
+          <section className="fn-section">
+            <details className="fn-details">
+              <summary className="fn-details-summary">
+                More writing ({remainingPosts.length})
+              </summary>
+              <div className="fn-ruled-list fn-details-content">
+                {remainingPosts.map((post) => {
+                  const date = formatDate(post.date);
+                  return (
+                    <Link
+                      key={post.slug}
+                      href={`/blog/${encodeURIComponent(post.slug)}`}
+                      className="fn-post-row"
+                    >
+                      <div className="fn-post-content">
+                        <h3 className="fn-post-title">{post.title}</h3>
+                        {post.description && (
+                          <p className="fn-post-desc">{post.description}</p>
+                        )}
+                      </div>
+                      {date && (
+                        <time dateTime={post.date} className="fn-post-date">
+                          {date}
+                        </time>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </details>
+          </section>
+        )}
+      </div>
     </>
   );
 }

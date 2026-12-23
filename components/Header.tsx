@@ -10,10 +10,13 @@ import KeyboardNavigation from "@/components/KeyboardNavigation";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { name: "About", href: "/about" },
-  { name: "Projects", href: "/projects" },
-  { name: "Blog", href: "/blog" },
+  { name: "Writing", href: "/blog" },
   { name: "Aperture", href: "/aperture" },
+  { name: "Projects", href: "/projects" },
+  { name: "About", href: "/about" },
+];
+
+const SECONDARY_ITEMS = [
   { name: "Game", href: "/game" },
   { name: "Radar", href: "/radar" },
   { name: "Stats", href: "/stats" },
@@ -136,6 +139,7 @@ export default function Header() {
           {/* hbit mark from lucasfth/brand v1; follows the browser appearance like the rest of the site. */}
           <picture className="size-8 shrink-0">
             <source srcSet="/brand/hbit-mark-warm-on-light.svg" media="(prefers-color-scheme: light)" />
+            <source srcSet="/brand/hbit-mark-warm-on-dark.svg" />
             <img src="/brand/hbit-mark-warm-on-dark.svg" alt="" width={32} height={32} className="size-8" />
           </picture>
           <span className="font-heading whitespace-nowrap text-lg font-semibold tracking-tight">Lucas Hanson</span>
@@ -162,14 +166,27 @@ export default function Header() {
               )}
             </Link>
           ))}
+          <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          {SECONDARY_ITEMS.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined} className="px-2 py-2">
+              <span
+                className={cn(
+                  "text-xs font-medium uppercase tracking-[0.1em] transition-colors duration-300",
+                  isActive(item.href) ? "text-accent" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {item.name}
+              </span>
+            </Link>
+          ))}
           <button
             type="button"
             onClick={openSearch}
             className="ml-1 inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Search the site (⌘K)"
+            aria-label="⌘K Search the site"
           >
             <Search size={15} aria-hidden="true" />
-            <kbd className="font-mono text-[10px]">⌘K</kbd>
+            <kbd className="font-mono text-[10px]" aria-hidden="true">⌘K</kbd>
           </button>
           <button type="button" onClick={openHelp} className="keyboard-help-trigger" aria-label="Keyboard shortcuts (?)" aria-haspopup="dialog">?</button>
         </div>
@@ -206,6 +223,22 @@ export default function Header() {
             Search
           </button>
           {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              className={cn(
+                "block rounded-xl px-4 py-3 text-sm uppercase tracking-[0.14em] transition-colors",
+                isActive(item.href)
+                  ? "bg-accent/10 text-accent"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {item.name}
+            </Link>
+          ))}
+          <div className="mx-4 my-2 h-px bg-border" aria-hidden="true" />
+          {SECONDARY_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}

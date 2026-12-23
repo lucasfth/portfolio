@@ -20,8 +20,8 @@ test('subheadings reveal on entry and hero image excludes its caption', () => {
   assert.match(source, /observer\?\.unobserve/);
   assert.match(source, /observer\?\.disconnect/);
   const hero = readFileSync('components/Hero.tsx', 'utf8');
-  assert.match(hero, /className="hero-frame" data-terminal-media/);
-  assert.match(hero, /className="hero-image-label" data-ascii="skip"/);
+  assert.match(hero, /className="fn-hero-image-wrap" data-terminal-media/);
+  assert.match(hero, /className="fn-hero-caption" data-ascii="skip"/);
 });
 
 test('additional motion stays opt-in and limited', () => {

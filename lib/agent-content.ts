@@ -17,7 +17,7 @@ export const information = {
   about: {
     title: "About Lucas Hanson",
     description: "Lucas Hanson's personal portfolio: software engineering, technical writing and photography in Copenhagen.",
-    body: `This is the personal website of Lucas Hanson, a software engineer and photographer based in Copenhagen, Denmark. It brings together software projects, technical writing and photography. The homepage contains my background, education and experience; the individual project pages explain what I built and what I learned.
+    body: `This is the personal website of Lucas Hanson, a software engineer and photographer based in Copenhagen, Denmark. It brings together software projects, technical writing and photography. My background, education and experience are on the [about page](/about); the individual project pages explain what I built and what I learned.
 
 ## What you will find here
 

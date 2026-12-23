@@ -20,27 +20,42 @@ test('HTML extraction excludes payloads and reads nested heading text', () => {
   assert.equal(fixture.querySelector('h2').textContent, 'Selected projects');
 });
 
-test('selected work precedes the CV without dropping its sections', () => {
-  assert.deepEqual(headings.slice(0, 2), ['Selected projects', 'Latest writing']);
-  for (const title of ['About me', 'IT Work experience', 'Volunteering', 'Writing', 'Languages', 'Education', 'Aperture']) {
-    assert.ok(headings.includes(title), `Missing ${title}`);
+test('homepage order is Writing, Aperture, Projects with no CV sections', () => {
+  assert.deepEqual(headings.slice(0, 3), ['Writing', 'Aperture', 'Projects']);
+  // CV section headings that belong on /about, not on the homepage.
+  for (const title of ['IT Work experience', 'Volunteering', 'Languages', 'Education']) {
+    assert.ok(!headings.includes(title), `CV section ${title} should not be on homepage`);
   }
 });
 
 test('home previews stay concise and link to complete collections', () => {
   const links = [...document.querySelectorAll('a[href]')].map((node) => node.getAttribute('href'));
-  const projects = new Set(links.filter((href) => href.startsWith('/projects/')));
-  const posts = new Set(links.filter((href) => href.startsWith('/blog/')));
-  assert.equal(new Set([...document.querySelectorAll('#projects a[href^="/projects/"]')].map((node) => node.getAttribute('href'))).size, 4);
-  assert.equal(posts.size, 3);
-  assert.ok(projects.size >= 4);
+  const projectLinks = new Set(
+    [...document.querySelectorAll('#projects a[href^="/projects/"]')].map((node) => node.getAttribute('href'))
+  );
+  const writingLinks = new Set(
+    [...document.querySelectorAll('#writing a[href^="/blog/"]')].map((node) => node.getAttribute('href'))
+  );
+  assert.equal(projectLinks.size, 4);
+  assert.equal(writingLinks.size, 3);
   assert.ok(links.includes('/projects'));
   assert.ok(links.includes('/blog'));
+  assert.ok(links.includes('/aperture'));
 });
 
-test('hero introduction is not repeated in About', () => {
+test('hero introduction is not repeated and one h1', () => {
   const tagline = 'Software engineer and photographer in Copenhagen. CTO at EcoRay.';
   assert.equal(text.split(tagline).length - 1, 1);
   assert.doesNotMatch(text, /Check out my projects here/);
   assert.equal(document.querySelectorAll('h1').length, 1);
+});
+
+test('all CV headings are present at /about', async () => {
+  const aboutHtml = await fetch(base + '/about').then((r) => r.text());
+  const { document: aboutDoc } = parseHTML(aboutHtml);
+  for (const node of aboutDoc.querySelectorAll('script, style')) node.remove();
+  const aboutHeadings = [...aboutDoc.querySelectorAll('h2')].map((n) => n.textContent.trim());
+  for (const title of ['IT Work experience', 'Volunteering', 'Writing', 'Languages', 'Education']) {
+    assert.ok(aboutHeadings.includes(title), `Missing ${title} at /about`);
+  }
 });

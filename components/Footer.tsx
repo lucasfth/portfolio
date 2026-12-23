@@ -38,7 +38,7 @@ export default function Footer() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="block text-sm tracking-wide text-foreground/80 transition-colors hover:text-foreground"
+                    className="block text-sm tracking-wide text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {item.label}
                   </Link>
@@ -58,7 +58,7 @@ export default function Footer() {
                     href={s.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block text-sm tracking-wide text-foreground/80 transition-colors hover:text-foreground"
+                    className="block text-sm tracking-wide text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {s.label}
                     <span className="sr-only"> (opens in a new tab)</span>

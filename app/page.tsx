@@ -1,6 +1,5 @@
 import ThemeImage from "@/components/ThemeImage";
 import { person } from "@/lib/agent-content";
-import Link from "next/link";
 import Hero from "@/components/Hero";
 import {
   getFrontpage,
@@ -54,7 +53,7 @@ export default async function Home() {
               {featuredPosts.map((post) => {
                 const date = formatDate(post.date);
                 return (
-                  <Link
+                  <a
                     key={post.slug}
                     href={`/blog/${encodeURIComponent(post.slug)}`}
                     className="fn-post-row"
@@ -70,13 +69,13 @@ export default async function Home() {
                         {date}
                       </time>
                     )}
-                  </Link>
+                  </a>
                 );
               })}
             </div>
-            <Link href="/blog" className="fn-archive-link">
+            <a href="/blog" className="fn-archive-link">
               All posts
-            </Link>
+            </a>
           </section>
         )}
 
@@ -85,7 +84,7 @@ export default async function Home() {
           <h2 className="fn-section-title">Aperture</h2>
           <div className="fn-aperture-strip">
             {aperturePhotos.map((photo) => (
-              <Link
+              <a
                 key={photo.id}
                 href={`/aperture/${encodeURIComponent(photo.id)}`}
                 className="fn-aperture-tile"
@@ -98,12 +97,12 @@ export default async function Home() {
                   className="fn-aperture-image"
                 />
                 <span className="fn-aperture-label">{photo.title}</span>
-              </Link>
+              </a>
             ))}
           </div>
-          <Link href="/aperture" className="fn-archive-link">
+          <a href="/aperture" className="fn-archive-link">
             All photographs
-          </Link>
+          </a>
         </section>
 
         {/* Projects — compact thumb/name/description rows with archive links */}
@@ -114,7 +113,7 @@ export default async function Home() {
               {projects.map((project) => (
                 <article key={project.slug} className="fn-project-row">
                   {(project.image || project.imageLight || project.imageDark) && (
-                    <Link
+                    <a
                       href={`/projects/${encodeURIComponent(project.slug)}`}
                       className="fn-project-thumb-link"
                       aria-label={project.title}
@@ -129,22 +128,22 @@ export default async function Home() {
                         sizes="64px"
                         className="fn-project-thumb"
                       />
-                    </Link>
+                    </a>
                   )}
                   <div className="fn-project-info">
                     <h3 className="fn-project-title">
-                      <Link href={`/projects/${encodeURIComponent(project.slug)}`}>
+                      <a href={`/projects/${encodeURIComponent(project.slug)}`}>
                         {project.title}
-                      </Link>
+                      </a>
                     </h3>
                     <p className="fn-project-desc">{project.description}</p>
                   </div>
                 </article>
               ))}
             </div>
-            <Link href="/projects" className="fn-archive-link">
+            <a href="/projects" className="fn-archive-link">
               All projects
-            </Link>
+            </a>
           </section>
         )}
 
@@ -159,7 +158,7 @@ export default async function Home() {
                 {remainingPosts.map((post) => {
                   const date = formatDate(post.date);
                   return (
-                    <Link
+                    <a
                       key={post.slug}
                       href={`/blog/${encodeURIComponent(post.slug)}`}
                       className="fn-post-row"
@@ -175,7 +174,7 @@ export default async function Home() {
                           {date}
                         </time>
                       )}
-                    </Link>
+                    </a>
                   );
                 })}
               </div>

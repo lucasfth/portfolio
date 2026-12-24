@@ -1,0 +1,3 @@
+# Generated output and build artifacts
+dist/
+records.json

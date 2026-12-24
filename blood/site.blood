@@ -1,0 +1,1147 @@
+namespace site
+
+/// HTML-escape a string for safe insertion into HTML text or attributes.
+fn escape_html(s: str) -> str {
+    let out = std.text.with_capacity(s.len * 6)
+    let i = 0u64
+    while i < s.len {
+        let b = s.byte(i)
+        match b {
+            38u8 => std.text.push(mut out, "&amp;"),
+            60u8 => std.text.push(mut out, "&lt;"),
+            62u8 => std.text.push(mut out, "&gt;"),
+            34u8 => std.text.push(mut out, "&quot;"),
+            39u8 => std.text.push(mut out, "&#39;"),
+            _ => {
+                std.text.push_byte(mut out, b)
+            }
+        }
+        i += 1
+    }
+    out
+}
+
+/// Render the shared HTML head.
+fn render_head(title: str, description: str, canonical: str, og_type: str, og_image: str, keywords: str) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n")
+    std.text.push(mut out, "<meta charset=\"UTF-8\" />\n")
+    std.text.push(mut out, "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n")
+    std.text.push(mut out, "<title>")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</title>\n")
+    std.text.push(mut out, "<meta name=\"description\" content=\"")
+    std.text.push(mut out, escape_html(description))
+    std.text.push(mut out, "\" />\n")
+    if keywords.len > 0 {
+        std.text.push(mut out, "<meta name=\"keywords\" content=\"")
+        std.text.push(mut out, escape_html(keywords))
+        std.text.push(mut out, "\" />\n")
+    }
+    std.text.push(mut out, "<link rel=\"canonical\" href=\"")
+    std.text.push(mut out, escape_html(canonical))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<meta property=\"og:title\" content=\"")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<meta property=\"og:description\" content=\"")
+    std.text.push(mut out, escape_html(description))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<meta property=\"og:url\" content=\"")
+    std.text.push(mut out, escape_html(canonical))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<meta property=\"og:type\" content=\"")
+    std.text.push(mut out, escape_html(og_type))
+    std.text.push(mut out, "\" />\n")
+    if og_image.len > 0 {
+        std.text.push(mut out, "<meta property=\"og:image\" content=\"")
+        std.text.push(mut out, escape_html(og_image))
+        std.text.push(mut out, "\" />\n")
+    }
+    std.text.push(mut out, "<meta name=\"twitter:card\" content=\"summary_large_image\" />\n")
+    std.text.push(mut out, "<meta name=\"twitter:title\" content=\"")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<meta name=\"twitter:description\" content=\"")
+    std.text.push(mut out, escape_html(description))
+    std.text.push(mut out, "\" />\n")
+    std.text.push(mut out, "<link rel=\"stylesheet\" href=\"/globals.css\" />\n")
+    std.text.push(mut out, "</head>\n")
+    out
+}
+
+/// Render the shared header with theme toggle and search buttons.
+fn render_header_with_theme_toggle() -> str {
+    let out = std.text.with_capacity(1024)
+    std.text.push(mut out, "<header class=\"site-header\">\n")
+    std.text.push(mut out, "<nav aria-label=\"Primary\">\n")
+    std.text.push(mut out, "<a href=\"/\" class=\"site-logo\">Lucas Hanson</a>\n")
+    std.text.push(mut out, "<ul>\n")
+    std.text.push(mut out, "<li><a href=\"/blog\">Writing</a></li>\n")
+    std.text.push(mut out, "<li><a href=\"/aperture\">Aperture</a></li>\n")
+    std.text.push(mut out, "<li><a href=\"/projects\">Projects</a></li>\n")
+    std.text.push(mut out, "<li><a href=\"/about\">About</a></li>\n")
+    std.text.push(mut out, "</ul>\n")
+    std.text.push(mut out, "<button id=\"search-toggle\" aria-label=\"Search\" title=\"Search (⌘K)\">\n")
+    std.text.push(mut out, "<span class=\"search-icon\">⌕</span>\n")
+    std.text.push(mut out, "</button>\n")
+    std.text.push(mut out, "<button id=\"theme-toggle\" aria-label=\"Toggle theme\" title=\"Toggle theme\">\n")
+    std.text.push(mut out, "<span class=\"theme-icon\">◐</span>\n")
+    std.text.push(mut out, "</button>\n")
+    std.text.push(mut out, "</nav>\n")
+    std.text.push(mut out, "</header>\n")
+    std.text.push(mut out, "<dialog id=\"search-dialog\" aria-label=\"Search\">\n")
+    std.text.push(mut out, "<div class=\"search-container\">\n")
+    std.text.push(mut out, "<input id=\"search-input\" type=\"search\" placeholder=\"Search posts, projects, pages...\" autocomplete=\"off\" />\n")
+    std.text.push(mut out, "<ul id=\"search-results\" role=\"listbox\"></ul>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</dialog>\n")
+    out
+}
+
+/// Render the shared footer.
+fn render_footer() -> str {
+    let out = std.text.with_capacity(512)
+    std.text.push(mut out, "<footer class=\"site-footer\">\n")
+    std.text.push(mut out, "<p>&copy; Lucas Hanson</p>\n")
+    std.text.push(mut out, "<nav aria-label=\"Footer\">\n")
+    std.text.push(mut out, "<a href=\"/about\">About me</a>\n")
+    std.text.push(mut out, "<a href=\"/contact\">Contact</a>\n")
+    std.text.push(mut out, "<a href=\"/privacy\">Privacy</a>\n")
+    std.text.push(mut out, "<a href=\"/developers\">Technical notes</a>\n")
+    std.text.push(mut out, "<a href=\"/projects\">Projects</a>\n")
+    std.text.push(mut out, "<a href=\"/blog\">Blog</a>\n")
+    std.text.push(mut out, "<a href=\"/aperture\">Aperture</a>\n")
+    std.text.push(mut out, "<a href=\"/rss.xml\">RSS feed</a>\n")
+    std.text.push(mut out, "</nav>\n")
+    std.text.push(mut out, "</footer>\n")
+    out
+}
+/// Render the common page shell opening with enhancement script placeholder.
+fn render_page_open_with_enhancements(title: str, description: str, canonical: str, og_type: str, og_image: str, keywords: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, render_head(title, description, canonical, og_type, og_image, keywords))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    out
+}
+
+
+/// Render enhancement script reference to external JS file.
+fn render_enhancements() -> str {
+    let out = std.text.with_capacity(256)
+    std.text.push(mut out, "<script src=\"/enhancements.js\" defer></script>\n")
+    out
+}
+
+/// Render the common page shell opening (body, skip link, header, main, fn-column).
+fn render_page_open(title: str, description: str, canonical: str, og_type: str, og_image: str, keywords: str) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, render_head(title, description, canonical, og_type, og_image, keywords))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    out
+}
+
+/// Render the common page shell closing (close fn-column, main, footer, enhancements, body, html).
+fn render_page_close() -> str {
+    let out = std.text.with_capacity(640)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a section with title and content.
+fn render_section(title: str, content_html: str) -> str {
+    let out = std.text.with_capacity(1024)
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h2 class=\"fn-section-title\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h2>\n")
+    std.text.push(mut out, content_html)
+    std.text.push(mut out, "</section>\n")
+    out
+}
+
+/// Render a content detail header (back link, date, title, optional image).
+fn render_detail_header(back_link: str, back_text: str, date: str, title: str, image: str) -> str {
+    let out = std.text.with_capacity(1024)
+    std.text.push(mut out, "<header style=\"padding: 140px 0 40px;\">\n")
+    std.text.push(mut out, "<a href=\"")
+    std.text.push(mut out, back_link)
+    std.text.push(mut out, "\" style=\"display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--color-muted-foreground); margin-bottom: 40px;\">")
+    std.text.push(mut out, back_text)
+    std.text.push(mut out, "</a>\n")
+    if date.len > 0 {
+        std.text.push(mut out, "<p style=\"font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--color-muted-foreground); margin-bottom: 16px;\">")
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "</p>\n")
+    }
+    std.text.push(mut out, "<h1 class=\"fn-hero-heading\" style=\"font-size: 48px; margin-bottom: 24px;\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h1>\n")
+    if image.len > 0 {
+        std.text.push(mut out, "<figure style=\"margin-top: 40px;\">\n")
+        std.text.push(mut out, "<img src=\"")
+        std.text.push(mut out, escape_html(image))
+        std.text.push(mut out, "\" alt=\"")
+        std.text.push(mut out, escape_html(title))
+        std.text.push(mut out, "\" style=\"width: 100%; border-radius: 9px;\" />\n")
+        std.text.push(mut out, "</figure>\n")
+    }
+    std.text.push(mut out, "</header>\n")
+    out
+}
+
+/// Render a project row for the home page and projects index.
+fn render_project_row(slug: str, title: str, description: str, image: str) -> str {
+    let out = std.text.with_capacity(400)
+    std.text.push(mut out, "<article class=\"fn-project-row\">\n")
+    if image.len > 0 {
+        std.text.push(mut out, "<a href=\"/projects/")
+        std.text.push(mut out, escape_html(slug))
+        std.text.push(mut out, "\" class=\"fn-project-thumb-link\" aria-label=\"")
+        std.text.push(mut out, escape_html(title))
+        std.text.push(mut out, "\">\n<img src=\"")
+        std.text.push(mut out, escape_html(image))
+        std.text.push(mut out, "\" alt=\"\" width=\"64\" height=\"64\" class=\"fn-project-thumb\" />\n</a>\n")
+    }
+    std.text.push(mut out, "<div class=\"fn-project-info\">\n<h3 class=\"fn-project-title\">\n<a href=\"/projects/")
+    std.text.push(mut out, escape_html(slug))
+    std.text.push(mut out, "\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</a>\n</h3>\n<p class=\"fn-project-desc\">")
+    std.text.push(mut out, escape_html(description))
+    std.text.push(mut out, "</p>\n</div>\n</article>\n")
+    out
+}
+
+/// Render a gallery tile for the home page and aperture index.
+fn render_gallery_tile(id: str, title: str, cover: str) -> str {
+    let out = std.text.with_capacity(400)
+    std.text.push(mut out, "<a href=\"/aperture/")
+    std.text.push(mut out, escape_html(id))
+    std.text.push(mut out, "\" class=\"fn-aperture-tile\">\n")
+    if cover.len > 0 {
+        std.text.push(mut out, "<img src=\"")
+        std.text.push(mut out, escape_html(cover))
+        std.text.push(mut out, "\" alt=\"\" width=\"400\" height=\"267\" class=\"fn-aperture-image\" />\n")
+    }
+    std.text.push(mut out, "<span class=\"fn-aperture-label\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</span>\n</a>\n")
+    out
+}
+
+/// Render a blog post row for lists (home, blog index).
+fn render_post_row(slug: str, title: str, description: str, date: str) -> str {
+    let out = std.text.with_capacity(400)
+    std.text.push(mut out, "<a href=\"/blog/")
+    std.text.push(mut out, escape_html(slug))
+    std.text.push(mut out, "\" class=\"fn-post-row\">\n")
+    std.text.push(mut out, "<div class=\"fn-post-content\">\n")
+    std.text.push(mut out, "<h3 class=\"fn-post-title\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h3>\n")
+    if description.len > 0 {
+        std.text.push(mut out, "<p class=\"fn-post-desc\">")
+        std.text.push(mut out, escape_html(description))
+        std.text.push(mut out, "</p>\n")
+    }
+    std.text.push(mut out, "</div>\n")
+    if date.len > 0 {
+        std.text.push(mut out, "<time datetime=\"")
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "\" class=\"fn-post-date\">")
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "</time>\n")
+    }
+    std.text.push(mut out, "</a>\n")
+    out
+}
+
+/// Render the home page with actual Field Notes markup.
+fn render_home(tagline: str, hero_image: str, featured_posts_html: str, remaining_posts_html: str, aperture_html: str, projects_html: str, jsonld: str) -> str {
+    let out = std.text.with_capacity(8192)
+    std.text.push(mut out, render_head(
+        "Lucas Hanson | Software Engineer & Photographer",
+        "Software engineer and photographer in Copenhagen. Explore Lucas Hanson's projects, writing and photography.",
+        "https://www.lucashanson.dk",
+        "website",
+        "",
+        ""
+    ))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, jsonld)
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+
+    // Hero section
+    std.text.push(mut out, "<section class=\"fn-hero\">\n")
+    std.text.push(mut out, "<div class=\"fn-hero-copy\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-hero-heading\">Hi, I'm Lucas.</h1>\n")
+    std.text.push(mut out, "<p class=\"fn-hero-intro\">")
+    std.text.push(mut out, escape_html(tagline))
+    std.text.push(mut out, " I write about the software I build and the hardware I run it on.</p>\n")
+    std.text.push(mut out, "<div class=\"fn-hero-actions\">\n<a href=\"/about\" class=\"fn-hero-link\">More about me</a>\n</div>\n")
+    std.text.push(mut out, "</div>\n")
+    if hero_image.len > 0 {
+        std.text.push(mut out, "<figure class=\"fn-hero-media\">\n")
+        std.text.push(mut out, "<div class=\"fn-hero-image-wrap\">\n")
+        std.text.push(mut out, "<img src=\"")
+        std.text.push(mut out, escape_html(hero_image))
+        std.text.push(mut out, "\" alt=\"Snow-covered landscape\" width=\"800\" height=\"533\" class=\"fn-hero-image\" />\n")
+        std.text.push(mut out, "</div>\n")
+        std.text.push(mut out, "<figcaption class=\"fn-hero-caption\">Snow / DSCF5108</figcaption>\n")
+        std.text.push(mut out, "</figure>\n")
+    }
+    std.text.push(mut out, "</section>\n")
+
+    // Writing section
+    std.text.push(mut out, "<section class=\"fn-section\" id=\"writing\">\n")
+    std.text.push(mut out, "<h2 class=\"fn-section-title\">Writing</h2>\n")
+    std.text.push(mut out, "<div class=\"fn-ruled-list\">\n")
+    std.text.push(mut out, featured_posts_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "<a href=\"/blog\" class=\"fn-archive-link\">All posts</a>\n")
+    std.text.push(mut out, "</section>\n")
+
+    // Aperture section
+    std.text.push(mut out, "<section class=\"fn-section\" id=\"aperture\">\n")
+    std.text.push(mut out, "<h2 class=\"fn-section-title\">Aperture</h2>\n")
+    std.text.push(mut out, "<div class=\"fn-aperture-strip\">\n")
+    std.text.push(mut out, aperture_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "<a href=\"/aperture\" class=\"fn-archive-link\">All photographs</a>\n")
+    std.text.push(mut out, "</section>\n")
+
+    // Projects section
+    std.text.push(mut out, "<section class=\"fn-section\" id=\"projects\">\n")
+    std.text.push(mut out, "<h2 class=\"fn-section-title\">Projects</h2>\n")
+    std.text.push(mut out, "<div class=\"fn-ruled-list\">\n")
+    std.text.push(mut out, projects_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "<a href=\"/projects\" class=\"fn-archive-link\">All projects</a>\n")
+    std.text.push(mut out, "</section>\n")
+
+    // More writing (details disclosure)
+    if remaining_posts_html.len > 0 {
+        std.text.push(mut out, "<section class=\"fn-section\">\n")
+        std.text.push(mut out, "<details class=\"fn-details\">\n")
+        std.text.push(mut out, "<summary class=\"fn-details-summary\">More writing</summary>\n")
+        std.text.push(mut out, "<div class=\"fn-ruled-list fn-details-content\">\n")
+        std.text.push(mut out, remaining_posts_html)
+        std.text.push(mut out, "</div>\n")
+        std.text.push(mut out, "</details>\n")
+        std.text.push(mut out, "</section>\n")
+    }
+
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render the blog index page.
+fn render_blog_index(posts_html: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, render_head(
+        "Blog | Lucas Hanson",
+        "Thoughts, experiences and insights on software development, photography and life.",
+        "https://www.lucashanson.dk/blog",
+        "website",
+        "",
+        ""
+    ))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">Blog</h1>\n")
+    std.text.push(mut out, "<p style=\"color: var(--color-muted-foreground); margin-bottom: 28px;\">Thoughts, experiences and insights on software development, photography and the odd thing in between.</p>\n")
+    std.text.push(mut out, "<div class=\"fn-ruled-list\">\n")
+    std.text.push(mut out, posts_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a single blog post detail page.
+fn render_post_detail(slug: str, title: str, description: str, date: str, keywords: str, image: str, body_html: str) -> str {
+    let canonical = std.text.concat("https://www.lucashanson.dk/blog/", slug)
+
+    let out = std.text.with_capacity(8192)
+    std.text.push(mut out, render_head(title, description, canonical, "article", image, keywords))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<header style=\"padding: 140px 0 40px;\">\n")
+    std.text.push(mut out, "<a href=\"/blog\" style=\"display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--color-muted-foreground); margin-bottom: 40px;\">&larr; Blog</a>\n")
+    if date.len > 0 {
+        std.text.push(mut out, "<p style=\"font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--color-muted-foreground); margin-bottom: 16px;\">")
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "</p>\n")
+    }
+    std.text.push(mut out, "<h1 class=\"fn-hero-heading\" style=\"font-size: 48px; margin-bottom: 24px;\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h1>\n")
+    if image.len > 0 {
+        std.text.push(mut out, "<figure style=\"margin-top: 40px;\">\n")
+        std.text.push(mut out, "<img src=\"")
+        std.text.push(mut out, escape_html(image))
+        std.text.push(mut out, "\" alt=\"")
+        std.text.push(mut out, escape_html(title))
+        std.text.push(mut out, "\" style=\"width: 100%; border-radius: 9px;\" />\n")
+        std.text.push(mut out, "</figure>\n")
+    }
+    std.text.push(mut out, "</header>\n")
+    std.text.push(mut out, "<article class=\"md-body\" style=\"padding-bottom: 64px;\">\n")
+    std.text.push(mut out, body_html)
+    std.text.push(mut out, "</article>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+
+/// Render the projects list fragment (no shell, just the list content).
+/// Used by the fragment approach: existing React shell renders this content.
+fn render_projects_fragment(projects_html: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, "<div data-renderer=\"blood\" class=\"fn-ruled-list\">\n")
+    std.text.push(mut out, projects_html)
+    std.text.push(mut out, "</div>\n")
+    out
+}
+
+/// Render the projects index page.
+fn render_projects_index(projects_html: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, render_head(
+        "Projects",
+        "A selection of the larger software projects I have worked on.",
+        "https://www.lucashanson.dk/projects",
+        "website",
+        "https://www.lucashanson.dk/api/og?title=Projects&subtitle=Lucas%20Hanson",
+        ""
+    ))
+    // Add twitter:title and twitter:image meta tags
+    std.text.push(mut out, "<meta name=\"twitter:title\" content=\"Projects\" />\n")
+    std.text.push(mut out, "<meta name=\"twitter:image\" content=\"https://www.lucashanson.dk/api/og?title=Projects&subtitle=Lucas%20Hanson\" />\n")
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">Projects</h1>\n")
+    std.text.push(mut out, "<p style=\"color: var(--color-muted-foreground); margin-bottom: 28px;\">A selection of the larger projects I have worked on. Questions? Reach out via one of the socials in the footer.</p>\n")
+    std.text.push(mut out, "<div class=\"fn-ruled-list\">\n")
+    std.text.push(mut out, projects_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a single project detail page.
+fn render_project_detail(slug: str, title: str, tagline: str, description: str, keywords: str, image: str, tags_html: str, body_html: str) -> str {
+    let canonical = std.text.concat("https://www.lucashanson.dk/projects/", slug)
+
+    let out = std.text.with_capacity(8192)
+    std.text.push(mut out, render_head(title, description, canonical, "article", image, keywords))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<header style=\"padding: 140px 0 40px;\">\n")
+    std.text.push(mut out, "<a href=\"/projects\" style=\"display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--color-muted-foreground); margin-bottom: 40px;\">&larr; Projects</a>\n")
+    std.text.push(mut out, "<h1 class=\"fn-hero-heading\" style=\"font-size: 48px; margin-bottom: 16px;\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h1>\n")
+    if tagline.len > 0 {
+        std.text.push(mut out, "<p style=\"font-size: 18px; color: var(--color-muted-foreground); max-width: 38ch; margin-bottom: 24px;\">")
+        std.text.push(mut out, escape_html(tagline))
+        std.text.push(mut out, "</p>\n")
+    }
+    if tags_html.len > 0 {
+        std.text.push(mut out, "<div style=\"display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px;\">\n")
+        std.text.push(mut out, tags_html)
+        std.text.push(mut out, "</div>\n")
+    }
+    if image.len > 0 {
+        std.text.push(mut out, "<figure style=\"margin-top: 40px;\">\n")
+        std.text.push(mut out, "<img src=\"")
+        std.text.push(mut out, escape_html(image))
+        std.text.push(mut out, "\" alt=\"")
+        std.text.push(mut out, escape_html(title))
+        std.text.push(mut out, "\" style=\"width: 100%; border-radius: 9px;\" />\n")
+        std.text.push(mut out, "</figure>\n")
+    }
+    std.text.push(mut out, "</header>\n")
+    std.text.push(mut out, "<article class=\"md-body\" style=\"padding-bottom: 64px;\">\n")
+    std.text.push(mut out, body_html)
+    std.text.push(mut out, "</article>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render the aperture index page.
+fn render_aperture_index(galleries_html: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, render_head(
+        "Aperture | Lucas Hanson",
+        "A selection of photography &mdash; moody, minimalistic and textured.",
+        "https://www.lucashanson.dk/aperture",
+        "website",
+        "",
+        ""
+    ))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">Aperture</h1>\n")
+    std.text.push(mut out, "<p style=\"color: var(--color-muted-foreground); margin-bottom: 28px;\">Why Aperture? 'Portfolio' was taken, so I chose Aperture. Here is a selection of moments I have captured &mdash; I'm still finding my style, but I like moody, minimalistic, or something with texture like a painting.</p>\n")
+    std.text.push(mut out, "<div class=\"fn-aperture-strip\" style=\"grid-template-columns: repeat(2, 1fr);\">\n")
+    std.text.push(mut out, galleries_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a single gallery detail page.
+fn render_gallery_detail(id: str, title: str, description: str, afterword_html: str, images_html: str) -> str {
+    let canonical = std.text.concat("https://www.lucashanson.dk/aperture/", id)
+
+    let out = std.text.with_capacity(16384)
+    std.text.push(mut out, render_head(std.text.concat(title, " Photography"), description, canonical, "article", "", ""))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<header style=\"padding: 140px 0 40px;\">\n")
+    std.text.push(mut out, "<a href=\"/aperture\" style=\"display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--color-muted-foreground); margin-bottom: 40px;\">&larr; Aperture</a>\n")
+    std.text.push(mut out, "<h1 class=\"fn-hero-heading\" style=\"font-size: 48px; margin-bottom: 20px;\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h1>\n")
+    if description.len > 0 {
+        std.text.push(mut out, "<p style=\"font-size: 16px; color: var(--color-muted-foreground); max-width: 38ch; margin-bottom: 16px;\">")
+        std.text.push(mut out, escape_html(description))
+        std.text.push(mut out, "</p>\n")
+    }
+    if afterword_html.len > 0 {
+        std.text.push(mut out, "<div class=\"md-body\" style=\"margin-top: 24px; max-width: 38ch; font-size: 14px; color: var(--color-muted-foreground);\">\n")
+        std.text.push(mut out, afterword_html)
+        std.text.push(mut out, "</div>\n")
+    }
+    std.text.push(mut out, "</header>\n")
+    std.text.push(mut out, "<div class=\"gallery-container\" style=\"padding-bottom: 96px;\">\n")
+    std.text.push(mut out, "<div class=\"gallery-grid\">\n")
+    std.text.push(mut out, images_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a static content page (contact, privacy, developers).
+fn render_static_page(path: str, title: str, description: str, body_html: str) -> str {
+    let canonical = std.text.concat("https://www.lucashanson.dk", path)
+
+    let out = std.text.with_capacity(8192)
+    std.text.push(mut out, render_head(title, description, canonical, "article", "", ""))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h1>\n")
+    std.text.push(mut out, "<div class=\"md-body\">\n")
+    std.text.push(mut out, body_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render the about page with CV sections.
+fn render_about_page(intro_html: str, cv_sections_html: str) -> str {
+    let out = std.text.with_capacity(16384)
+    std.text.push(mut out, render_head(
+        "About Lucas Hanson",
+        "Lucas Hanson's personal portfolio: software engineering, technical writing and photography in Copenhagen.",
+        "https://www.lucashanson.dk/about",
+        "article",
+        "",
+        ""
+    ))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+
+    // Intro section
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">About</h1>\n")
+    std.text.push(mut out, "<div class=\"md-body\">\n")
+    std.text.push(mut out, intro_html)
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+
+    // CV sections
+    std.text.push(mut out, cv_sections_html)
+
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+/// Render a CV section (experience, volunteering, etc.)
+fn render_cv_section(title: str, content_html: str, entries_html: str) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h2 class=\"fn-section-title\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h2>\n")
+    if entries_html.len > 0 {
+        std.text.push(mut out, entries_html)
+    } else if content_html.len > 0 {
+        std.text.push(mut out, "<div class=\"md-body\">\n")
+        std.text.push(mut out, content_html)
+        std.text.push(mut out, "</div>\n")
+    }
+    std.text.push(mut out, "</section>\n")
+    out
+}
+
+/// Render a single CV entry (role/org/dates/description).
+fn render_cv_entry(title: str, org: str, org_url: str, dates: str, description: str) -> str {
+    let out = std.text.with_capacity(512)
+    std.text.push(mut out, "<div style=\"border-left: 1px solid var(--color-border); padding-left: 24px; padding-bottom: 32px; margin-left: 12px; position: relative;\">\n")
+    std.text.push(mut out, "<span style=\"position: absolute; left: -5px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-foreground);\" aria-hidden=\"true\"></span>\n")
+    std.text.push(mut out, "<div style=\"display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px;\">\n")
+    std.text.push(mut out, "<h3 style=\"font-family: var(--font-heading); font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin: 0;\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h3>\n")
+    if dates.len > 0 {
+        std.text.push(mut out, "<span style=\"font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-muted-foreground);\">")
+        std.text.push(mut out, escape_html(dates))
+        std.text.push(mut out, "</span>\n")
+    }
+    std.text.push(mut out, "</div>\n")
+    if org.len > 0 {
+        std.text.push(mut out, "<p style=\"margin-top: 4px; font-size: 14px; font-weight: 500;\">\n")
+        if org_url.len > 0 {
+            std.text.push(mut out, "<a href=\"")
+            std.text.push(mut out, escape_html(org_url))
+            std.text.push(mut out, "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 4px;\">")
+            std.text.push(mut out, escape_html(org))
+            std.text.push(mut out, "</a>\n")
+        } else {
+            std.text.push(mut out, escape_html(org))
+            std.text.push(mut out, "\n")
+        }
+        std.text.push(mut out, "</p>\n")
+    }
+    if description.len > 0 {
+        std.text.push(mut out, "<div class=\"md-body\" style=\"margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--color-muted-foreground);\">\n")
+        std.text.push(mut out, description)
+        std.text.push(mut out, "</div>\n")
+    }
+    std.text.push(mut out, "</div>\n")
+    out
+}
+
+/// Render a gallery image item.
+fn render_gallery_image(src: str, alt: str, camera: str, date: str) -> str {
+    let out = std.text.with_capacity(400)
+    std.text.push(mut out, "<button class=\"gallery-item\" type=\"button\" style=\"position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--color-border); margin-bottom: 14px; break-inside: avoid; padding: 0; background: none; cursor: pointer; width: 100%;\">\n")
+    std.text.push(mut out, "<img src=\"")
+    std.text.push(mut out, escape_html(src))
+    std.text.push(mut out, "\" alt=\"")
+    std.text.push(mut out, escape_html(alt))
+    std.text.push(mut out, "\" style=\"width: 100%; height: auto; display: block; border-radius: 13px;\" loading=\"lazy\" />\n")
+    if camera.len > 0 || date.len > 0 {
+        std.text.push(mut out, "<span class=\"gallery-meta\" style=\"position: absolute; left: 10px; bottom: 10px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-foreground); text-shadow: 0 1px 4px color-mix(in srgb, var(--color-background) 80%, transparent);\">\n")
+        if camera.len > 0 {
+            std.text.push(mut out, escape_html(camera))
+        }
+        if camera.len > 0 && date.len > 0 {
+            std.text.push(mut out, " &middot; ")
+        }
+        if date.len > 0 {
+            std.text.push(mut out, escape_html(date))
+        }
+        std.text.push(mut out, "</span>\n")
+    }
+    std.text.push(mut out, "</button>\n")
+    out
+}
+
+/// Get a string field from a JSON object, returning "" if missing or not a string.
+fn json_str(v: std.json.Value, key: str) -> str {
+    let result = try { v.get(key)? } catch { std.NotFound { .. } => std.json.Value.Null }
+    match result.as_str() {
+        .Some(s) => s,
+        .None => "".clone(),
+    }
+}
+
+/// Get an array field from a JSON object, returning Null if missing.
+fn json_arr(v: std.json.Value, key: str) -> std.json.Value {
+    let result = try { v.get(key)? } catch { std.NotFound { .. } => std.json.Value.Null }
+    result
+}
+
+
+/// Render a 404 not found page with shared shell.
+fn render_not_found() -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, render_head(
+        "Page Not Found | Lucas Hanson",
+        "The page you are looking for does not exist.",
+        "https://www.lucashanson.dk/404",
+        "website",
+        "",
+        ""
+    ))
+    std.text.push(mut out, "<body class=\"grain\">\n")
+    std.text.push(mut out, "<a href=\"#main-content\" class=\"skip-link\">Skip to content</a>\n")
+    std.text.push(mut out, render_header_with_theme_toggle())
+    std.text.push(mut out, "<main id=\"main-content\" tabindex=\"-1\">\n")
+    std.text.push(mut out, "<div class=\"fn-column\">\n")
+    std.text.push(mut out, "<section class=\"fn-section\">\n")
+    std.text.push(mut out, "<h1 class=\"fn-section-title\">Page Not Found</h1>\n")
+    std.text.push(mut out, "<p style=\"color: var(--color-muted-foreground); margin-bottom: 28px;\">Sorry, the page you are looking for does not exist.</p>\n")
+    std.text.push(mut out, "<div style=\"display: flex; flex-wrap: wrap; gap: 16px;\">\n")
+    std.text.push(mut out, "<a href=\"/\" style=\"display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-foreground);\">Return to homepage</a>\n")
+    std.text.push(mut out, "<a href=\"/blog\" style=\"display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-foreground);\">Read the blog</a>\n")
+    std.text.push(mut out, "<a href=\"/projects\" style=\"display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border: 1px solid var(--color-border); border-radius: 6px; color: var(--color-foreground);\">View projects</a>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</section>\n")
+    std.text.push(mut out, "</div>\n")
+    std.text.push(mut out, "</main>\n")
+    std.text.push(mut out, render_footer())
+    std.text.push(mut out, render_enhancements())
+    std.text.push(mut out, "</body>\n</html>\n")
+    out
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, std.NotFound } {
+    let records_text = std.sys.Fs.read_text("records.json")?
+    let records = std.json.Value.parse(records_text)?
+
+    // Extract frontpage data.
+    let frontpage = records.get("frontpage")?
+    let tagline = json_str(frontpage, "tagline")
+    let hero_image = json_str(frontpage, "heroImage")
+    let intro = json_str(frontpage, "intro")
+
+    // Extract posts array.
+    let posts_value = records.get("posts")?
+    let posts_count = posts_value.len()
+
+    // Extract projects array.
+    let projects_value = records.get("projects")?
+    let projects_count = projects_value.len()
+
+    // Extract galleries array.
+    let galleries_value = records.get("galleries")?
+    let galleries_count = galleries_value.len()
+
+    // Extract gallery images object.
+    let gallery_images = json_arr(records, "galleryImages")
+
+    // Extract static pages object.
+    let static_pages = records.get("staticPages")?
+
+    // Extract CV sections array.
+    let cv_sections = json_arr(frontpage, "cvSections")
+    let cv_count = cv_sections.len()
+
+    // Create dist directory.
+    let _ = try { std.sys.Fs.create_dir("dist")? } catch { std.sys.IoError { .. } => () }
+    let _ = try { std.sys.Fs.create_dir("dist/blog")? } catch { std.sys.IoError { .. } => () }
+    let _ = try { std.sys.Fs.create_dir("dist/projects")? } catch { std.sys.IoError { .. } => () }
+    let _ = try { std.sys.Fs.create_dir("dist/aperture")? } catch { std.sys.IoError { .. } => () }
+
+    // ---- HOME PAGE ----
+    // Featured posts (first 3)
+    let featured_posts_html = std.text.with_capacity(2048)
+    let featured_count = std.num.min<u64>(posts_count, 3)
+    let i = 0u64
+    while i < featured_count {
+        let post = try { posts_value.at(i)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(post, "slug")
+        let title = json_str(post, "title")
+        let description = json_str(post, "description")
+        let date = json_str(post, "date")
+        std.text.push(mut featured_posts_html, render_post_row(slug, title, description, date))
+        i += 1
+    }
+
+    // Remaining posts (for "More writing" disclosure)
+    let remaining_posts_html = std.text.with_capacity(4096)
+    let j = 3u64
+    while j < posts_count {
+        let post = try { posts_value.at(j)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(post, "slug")
+        let title = json_str(post, "title")
+        let description = json_str(post, "description")
+        let date = json_str(post, "date")
+        std.text.push(mut remaining_posts_html, render_post_row(slug, title, description, date))
+        j += 1
+    }
+
+    // Aperture tiles (first 3 galleries)
+    let aperture_html = std.text.with_capacity(2048)
+    let aperture_count = std.num.min<u64>(galleries_count, 4)
+    let g = 0u64
+    while g < aperture_count {
+        let gallery = try { galleries_value.at(g)? } catch { std.NotFound { .. } => break }
+        let id = json_str(gallery, "id")
+        let title = json_str(gallery, "title")
+        let cover = json_str(gallery, "cover")
+        std.text.push(mut aperture_html, render_gallery_tile(id, title, cover))
+        g += 1
+    }
+
+    // Project rows (first 4 projects)
+    let projects_html = std.text.with_capacity(2048)
+    let projects_featured = std.num.min<u64>(projects_count, 4)
+    let p = 0u64
+    while p < projects_featured {
+        let project = try { projects_value.at(p)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(project, "slug")
+        let title = json_str(project, "title")
+        let description = json_str(project, "description")
+        let image = json_str(project, "image")
+        std.text.push(mut projects_html, render_project_row(slug, title, description, image))
+        p += 1
+    }
+
+    // Build JSON-LD for person schema
+    let person = records.get("person")?
+    let person_name = json_str(person, "name")
+    let person_desc = json_str(person, "description")
+
+    let jsonld = std.text.with_capacity(1024)
+    std.text.push(mut jsonld, "<script type=\"application/ld+json\">\n")
+    std.text.push(mut jsonld, "{\n")
+    std.text.push(mut jsonld, "  \"@context\": \"https://schema.org\",\n")
+    std.text.push(mut jsonld, "  \"@type\": \"Person\",\n")
+    std.text.push(mut jsonld, "  \"name\": \"")
+    std.text.push(mut jsonld, escape_html(person_name))
+    std.text.push(mut jsonld, "\",\n")
+    std.text.push(mut jsonld, "  \"description\": \"")
+    std.text.push(mut jsonld, escape_html(person_desc))
+    std.text.push(mut jsonld, "\",\n")
+    std.text.push(mut jsonld, "  \"url\": \"https://www.lucashanson.dk\"\n")
+    std.text.push(mut jsonld, "}\n")
+    std.text.push(mut jsonld, "</script>\n")
+
+    let home_html = render_home(tagline, hero_image, featured_posts_html, remaining_posts_html, aperture_html, projects_html, jsonld)
+    let home_bytes = std.bytes.of_str(home_html)
+    std.sys.Fs.write("dist/index.html", home_bytes)?
+
+    // ---- BLOG INDEX ----
+    let blog_posts_html = std.text.with_capacity(4096)
+    let bi = 0u64
+    while bi < posts_count {
+        let post = try { posts_value.at(bi)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(post, "slug")
+        let title = json_str(post, "title")
+        let description = json_str(post, "description")
+        let date = json_str(post, "date")
+        std.text.push(mut blog_posts_html, render_post_row(slug, title, description, date))
+        bi += 1
+    }
+    let blog_index_html = render_blog_index(blog_posts_html)
+    let blog_index_bytes = std.bytes.of_str(blog_index_html)
+    std.sys.Fs.write("dist/blog/index.html", blog_index_bytes)?
+
+    // ---- BLOG POST DETAIL PAGES ----
+    let k = 0u64
+    while k < posts_count {
+        let post = try { posts_value.at(k)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(post, "slug")
+        let title = json_str(post, "title")
+        let description = json_str(post, "description")
+        let date = json_str(post, "date")
+        let keywords = json_str(post, "keywords")
+        let image = json_str(post, "image")
+        let body_md = json_str(post, "body")
+
+        let body_html = md.to_html(body_md)
+        let page_html = render_post_detail(slug, title, description, date, keywords, image, body_html)
+        let page_bytes = std.bytes.of_str(page_html)
+
+        let file_path = std.text.concat("dist/blog/", std.text.concat(slug, "/index.html"))
+        let _ = try { std.sys.Fs.create_dir(std.text.concat("dist/blog/", slug))? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write(file_path, page_bytes)?
+
+        k += 1
+    }
+
+    // ---- PROJECTS INDEX ----
+    let projects_index_html = std.text.with_capacity(4096)
+    let pi = 0u64
+    while pi < projects_count {
+        let project = try { projects_value.at(pi)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(project, "slug")
+        let title = json_str(project, "title")
+        let description = json_str(project, "description")
+        let image = json_str(project, "image")
+        std.text.push(mut projects_index_html, render_project_row(slug, title, description, image))
+        pi += 1
+    }
+    let projects_index_page = render_projects_index(projects_index_html)
+    let projects_index_bytes = std.bytes.of_str(projects_index_page)
+    std.sys.Fs.write("dist/projects/index.html", projects_index_bytes)?
+
+    // Write raw fragment HTML for React app consumption (build-blood.mjs wraps in JSON)
+    let fragment_html = render_projects_fragment(projects_index_html)
+    let fragment_bytes = std.bytes.of_str(fragment_html)
+    std.sys.Fs.write("dist/projects/fragment.html", fragment_bytes)?
+
+    // ---- PROJECT DETAIL PAGES ----
+    let pd = 0u64
+    while pd < projects_count {
+        let project = try { projects_value.at(pd)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(project, "slug")
+        let title = json_str(project, "title")
+        let tagline = json_str(project, "tagline")
+        let description = json_str(project, "description")
+        let keywords = json_str(project, "keywords")
+        let image = json_str(project, "image")
+        let body_md = json_str(project, "body")
+        let tags_value = json_arr(project, "tags")
+
+        // Build tags HTML
+        let tags_html = std.text.with_capacity(512)
+        let tags_count = tags_value.len()
+        let ti = 0u64
+        while ti < tags_count {
+            let tag = try { tags_value.at(ti)? } catch { std.NotFound { .. } => break }
+            let tag_str = match tag.as_str() {
+                .Some(s) => s,
+                .None => continue,
+            }
+            std.text.push(mut tags_html, "<span style=\"border-radius: 9999px; border: 1px solid var(--color-border); padding: 4px 12px; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-muted-foreground);\">")
+            std.text.push(mut tags_html, escape_html(tag_str))
+            std.text.push(mut tags_html, "</span>\n")
+            ti += 1
+        }
+
+        let body_html = md.to_html(body_md)
+        let page_html = render_project_detail(slug, title, tagline, description, keywords, image, tags_html, body_html)
+        let page_bytes = std.bytes.of_str(page_html)
+
+        let file_path = std.text.concat("dist/projects/", std.text.concat(slug, "/index.html"))
+        let _ = try { std.sys.Fs.create_dir(std.text.concat("dist/projects/", slug))? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write(file_path, page_bytes)?
+
+        pd += 1
+    }
+
+    // ---- APERTURE INDEX ----
+    let galleries_index_html = std.text.with_capacity(2048)
+    let gi = 0u64
+    while gi < galleries_count {
+        let gallery = try { galleries_value.at(gi)? } catch { std.NotFound { .. } => break }
+        let id = json_str(gallery, "id")
+        let title = json_str(gallery, "title")
+        let cover = json_str(gallery, "cover")
+        std.text.push(mut galleries_index_html, render_gallery_tile(id, title, cover))
+        gi += 1
+    }
+    let aperture_index_page = render_aperture_index(galleries_index_html)
+    let aperture_index_bytes = std.bytes.of_str(aperture_index_page)
+    std.sys.Fs.write("dist/aperture/index.html", aperture_index_bytes)?
+
+    // ---- GALLERY DETAIL PAGES ----
+    let gd = 0u64
+    while gd < galleries_count {
+        let gallery = try { galleries_value.at(gd)? } catch { std.NotFound { .. } => break }
+        let id = json_str(gallery, "id")
+        let title = json_str(gallery, "title")
+        let description = json_str(gallery, "description")
+        let afterword_md = json_str(gallery, "afterword")
+
+        // Render afterword markdown if present
+        let afterword_html = if afterword_md.len > 0 { md.to_html(afterword_md) } else { "".clone() }
+
+        // Get gallery images for this gallery
+        let gallery_id_key = id
+        let images_value = try { gallery_images.get(gallery_id_key)? } catch { std.NotFound { .. } => std.json.Value.Null }
+
+        // Render images
+        let images_html = std.text.with_capacity(8192)
+        let images_count = images_value.len()
+        let ii = 0u64
+        while ii < images_count {
+            let img = try { images_value.at(ii)? } catch { std.NotFound { .. } => break }
+            let src = json_str(img, "src")
+            let alt = json_str(img, "alt")
+            let camera = json_str(img, "camera")
+            let date = json_str(img, "date")
+            std.text.push(mut images_html, render_gallery_image(src, alt, camera, date))
+            ii += 1
+        }
+
+        let page_html = render_gallery_detail(id, title, description, afterword_html, images_html)
+        let page_bytes = std.bytes.of_str(page_html)
+
+        let file_path = std.text.concat("dist/aperture/", std.text.concat(id, "/index.html"))
+        let _ = try { std.sys.Fs.create_dir(std.text.concat("dist/aperture/", id))? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write(file_path, page_bytes)?
+
+        gd += 1
+    }
+
+    // ---- STATIC PAGES (contact, privacy, developers) ----
+    let contact_value = try { static_pages.get("contact")? } catch { std.NotFound { .. } => std.json.Value.Null }
+    if !contact_value.is_null() {
+        let title = json_str(contact_value, "title")
+        let description = json_str(contact_value, "description")
+        let body_md = json_str(contact_value, "body")
+        let body_html = md.to_html(body_md)
+        let page_html = render_static_page("/contact", title, description, body_html)
+        let page_bytes = std.bytes.of_str(page_html)
+        let _ = try { std.sys.Fs.create_dir("dist/contact")? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write("dist/contact/index.html", page_bytes)?
+    }
+
+    let privacy_value = try { static_pages.get("privacy")? } catch { std.NotFound { .. } => std.json.Value.Null }
+    if !privacy_value.is_null() {
+        let title = json_str(privacy_value, "title")
+        let description = json_str(privacy_value, "description")
+        let body_md = json_str(privacy_value, "body")
+        let body_html = md.to_html(body_md)
+        let page_html = render_static_page("/privacy", title, description, body_html)
+        let page_bytes = std.bytes.of_str(page_html)
+        let _ = try { std.sys.Fs.create_dir("dist/privacy")? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write("dist/privacy/index.html", page_bytes)?
+    }
+
+    let developers_value = try { static_pages.get("developers")? } catch { std.NotFound { .. } => std.json.Value.Null }
+    if !developers_value.is_null() {
+        let title = json_str(developers_value, "title")
+        let description = json_str(developers_value, "description")
+        let body_md = json_str(developers_value, "body")
+        let body_html = md.to_html(body_md)
+        let page_html = render_static_page("/developers", title, description, body_html)
+        let page_bytes = std.bytes.of_str(page_html)
+        let _ = try { std.sys.Fs.create_dir("dist/developers")? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write("dist/developers/index.html", page_bytes)?
+    }
+
+    // ---- ABOUT PAGE ----
+    // Render intro markdown
+    let intro_html = md.to_html(intro)
+    // Change h1 to h2 in intro (the page already has an h1 title)
+    intro_html = std.text.replace(intro_html, "<h1", "<h2")
+    intro_html = std.text.replace(intro_html, "</h1>", "</h2>")
+
+    // Render CV sections
+    let cv_sections_html = std.text.with_capacity(8192)
+    let ci = 0u64
+    while ci < cv_count {
+        let section = try { cv_sections.at(ci)? } catch { std.NotFound { .. } => break }
+        let section_title = json_str(section, "title")
+        let section_content = json_str(section, "content")
+        let entries_value = json_arr(section, "entries")
+        let entries_count = entries_value.len()
+
+        // Render entries if present
+        let entries_html = std.text.with_capacity(4096)
+        let ei = 0u64
+        while ei < entries_count {
+            let entry = try { entries_value.at(ei)? } catch { std.NotFound { .. } => break }
+            let entry_title = json_str(entry, "title")
+            let org = json_str(entry, "org")
+            let org_url = json_str(entry, "orgUrl")
+            let dates = json_str(entry, "dates")
+            let entry_desc = json_str(entry, "description")
+            std.text.push(mut entries_html, render_cv_entry(entry_title, org, org_url, dates, entry_desc))
+            ei += 1
+        }
+
+        // Render section content as markdown if no entries
+        let content_html = if entries_count == 0 && section_content.len > 0 { md.to_html(section_content) } else { "".clone() }
+
+        std.text.push(mut cv_sections_html, render_cv_section(section_title, content_html, entries_html))
+        ci += 1
+    }
+
+    let about_html = render_about_page(intro_html, cv_sections_html)
+    let about_bytes = std.bytes.of_str(about_html)
+    let _ = try { std.sys.Fs.create_dir("dist/about")? } catch { std.sys.IoError { .. } => () }
+    std.sys.Fs.write("dist/about/index.html", about_bytes)?
+
+    // ---- 404 PAGE ----
+    let not_found_html = render_not_found()
+    let not_found_bytes = std.bytes.of_str(not_found_html)
+    std.sys.Fs.write("dist/404.html", not_found_bytes)?
+
+    std.sys.Stdio.write_out("site generation complete\n")?
+    0
+}

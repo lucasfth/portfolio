@@ -1,0 +1,8 @@
+/// Blood-powered site generator for the public Field Notes pages.
+Package {
+    name: "field_notes_site"
+    version: "0.1.0"
+    src: "."
+    entry: "site.main"
+    deps: [Dep { name: "md" }]
+}

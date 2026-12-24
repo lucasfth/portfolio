@@ -21,6 +21,11 @@ shape() {
   jq -ce '[.bindings[] | {name,type,value:(if .type=="plain_text" then .text elif .type=="json" then .json else null end)}] | sort_by(.name)'
 }
 smoke() {
+  curl -fsS --max-time 12 -H 'Accept: text/html' "$site/projects" -o "$tmp/projects.html" &&
+    grep -Fq 'data-renderer="blood"' "$tmp/projects.html" || return 1
+  curl -fsS --max-time 12 -H 'Accept: text/markdown' "$site/projects" -D "$tmp/projects.headers" -o "$tmp/projects.md" &&
+    grep -Eiq '^content-type: text/markdown([;[:space:]]|$)' "$tmp/projects.headers" &&
+    test -s "$tmp/projects.md" || return 1
   curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
     curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1
   test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/_vinext/static-cache/index.json")" = 404 || return 1

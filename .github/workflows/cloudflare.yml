@@ -11,7 +11,73 @@ permissions:
   contents: read
 
 jobs:
+  blood:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install clang and lld
+        run: |
+          # Assert clang is available (required by Blood compiler)
+          if ! command -v clang &> /dev/null; then
+            echo "Installing clang and lld..."
+            sudo apt-get update
+            sudo apt-get install -y clang lld
+          fi
+
+          # Verify clang version (Blood requires Clang 16+)
+          clang --version
+          clang --version | grep -E "^clang version (1[6-9]|[2-9][0-9])" || {
+            echo "ERROR: Clang 16+ required"
+            exit 1
+          }
+
+          # Verify lld is available
+          if ! command -v lld &> /dev/null; then
+            echo "ERROR: lld not found"
+            exit 1
+          fi
+          lld --version
+
+      - name: Download and verify Blood toolchain
+        run: |
+          ARCHIVE="$RUNNER_TEMP/blood-0.0.19-linux-arm64.tar.gz"
+          curl -fsSL -o "$ARCHIVE" https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-arm64.tar.gz
+
+          # Verify SHA256 on archive before extraction
+          echo "248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90  $ARCHIVE" | sha256sum -c
+
+          # Extract to RUNNER_TEMP
+          mkdir -p "$RUNNER_TEMP/blood" "$RUNNER_TEMP/blood-src"
+          tar xzf "$ARCHIVE" -C "$RUNNER_TEMP/blood"
+          chmod +x "$RUNNER_TEMP/blood/blood"
+
+          # Clone Blood source at pinned commit
+          git clone https://github.com/anomalyco/blood.git "$RUNNER_TEMP/blood-src"
+          cd "$RUNNER_TEMP/blood-src"
+          git checkout 2d107f137191b2c89b36998034017627a48fbf34
+          cd "$GITHUB_WORKSPACE"
+      - name: Run Blood tests (includes build)
+        env:
+          BLOOD_BIN: ${{ runner.temp }}/blood/blood
+          BLOOD_SRC: ${{ runner.temp }}/blood-src
+        run: npm run test:blood
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: blood-fragment
+          path: blood/dist/projects/projects-fragment.json
+          retention-days: 1
+          if-no-files-found: error
+
   build:
+    needs: blood
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,11 +101,23 @@ jobs:
           npm run test:radar
           npm run test:radar:admin-fallback
           npm run test:radar:publisher
+      - name: Download Blood fragment artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: blood-fragment
+          path: lib/generated/
+      - name: Verify Blood fragment marker
+        run: |
+          test -s lib/generated/projects-fragment.json || { echo "ERROR: projects-fragment.json missing or empty"; exit 1; }
+          jq -e '.html | contains("data-renderer=\"blood\"")' lib/generated/projects-fragment.json >/dev/null
+          echo "Blood fragment marker verified"
+
       - name: Build and verify the Workers artifact
         env:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          BLOOD_MARKER_VERIFICATION: "true"
           UPLOAD_ENABLED: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTODEPLOY == 'true' }}
         run: |
           if [ "$UPLOAD_ENABLED" = true ]; then

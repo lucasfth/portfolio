@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { appIsrCacheKey } from "vinext/internal/server/isr-cache";
 
@@ -57,3 +58,21 @@ assert.ok(remoteValidator, "No remote game validator found in the executable Wor
 assert.ok(scanned > files.length, "No Worker chunks inspected");
 console.log(`${scanned} packaged text files scanned for privileged keys`);
 console.log(`${files.length} immutable HTML/RSC files inspected; admin, game, Radar and Stats are request-time`);
+
+
+// Opt-in CI requirement: verify Blood marker and links in packaged /projects HTML
+const bloodMarkerEnabled = process.env.BLOOD_MARKER_VERIFICATION === "true";
+if (bloodMarkerEnabled) {
+  const projectsPath = "/projects";
+  const htmlHash = createHash("sha256").update(appIsrCacheKey(projectsPath, "html", manifest.buildId)).digest("hex");
+  const htmlFile = join(dir, `${htmlHash}.html`);
+
+  const html = readFileSync(htmlFile, "utf8");
+  assert.ok(html.includes('data-renderer="blood"'), "/projects must contain data-renderer=blood marker");
+  for (const file of readdirSync("public/content/projects")) {
+    if (file.endsWith(".md")) {
+      assert.ok(html.includes(`href="/projects/${file.slice(0, -3)}"`), `Missing project link for ${file}`);
+    }
+  }
+  console.log("Blood marker and project links verified in packaged /projects HTML");
+}

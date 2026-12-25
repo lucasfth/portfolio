@@ -26,6 +26,14 @@ smoke() {
   curl -fsS --max-time 12 -H 'Accept: text/markdown' "$site/projects" -D "$tmp/projects.headers" -o "$tmp/projects.md" &&
     grep -Eiq '^content-type: text/markdown([;[:space:]]|$)' "$tmp/projects.headers" &&
     test -s "$tmp/projects.md" || return 1
+
+  # Assert native rows from the served HTML, not serialized hydration data.
+  curl -fsS --max-time 12 -H 'Accept: text/html' "$site/blog" -D "$tmp/blog.headers" -o "$tmp/blog.html" &&
+    node scripts/verify-blog-live.mjs "$tmp/blog.html" || return 1
+  curl -fsS --max-time 12 -H 'Accept: text/markdown' "$site/blog" -D "$tmp/blog.headers" -o "$tmp/blog.md" &&
+    grep -Eiq '^content-type: text/markdown([;[:space:]]|$)' "$tmp/blog.headers" &&
+    test -s "$tmp/blog.md" || return 1
+
   curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
     curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1
   test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/_vinext/static-cache/index.json")" = 404 || return 1

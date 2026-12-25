@@ -46,7 +46,18 @@ async function main() {
     ["IT Work experience", "Volunteering", "Writing", "Languages", "Education"].includes(s.title)
   );
 
-  const records = {
+  function formatDate(iso) {
+  if (!iso || iso === "1970-01-01") return "";
+  const d = new Date(`${iso}T00:00:00`);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+const records = {
     site_url: PUBLIC_SITE_URL,
     frontpage: {
       name: front.name,
@@ -58,12 +69,14 @@ async function main() {
       intro,
       cvSections,
     },
-    posts: posts.map((p) => ({
+    posts: posts.map((p, idx) => ({
       slug: p.slug,
       title: p.title,
       description: p.description,
       keywords: p.keywords ? p.keywords.join(", ") : "",
       date: p.date,
+      dateLabel: formatDate(p.date),
+      rowIndex: String(idx + 1).padStart(2, "0"),
       image: p.image || "",
       imageLight: p.imageLight || "",
       imageDark: p.imageDark || "",

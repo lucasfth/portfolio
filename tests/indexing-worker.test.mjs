@@ -43,7 +43,7 @@ async function get(path, init) {
   return response;
 }
 
-for (const path of ["/", "/projects/fafnir", "/blog/nokia-klaus-voice-terminal", "/aperture", "/about", "/bitcoin", "/developers"]) {
+for (const path of ["/", "/blog", "/projects/fafnir", "/blog/nokia-klaus-voice-terminal", "/aperture", "/about", "/bitcoin", "/developers"]) {
   test(`${path} serves its own www canonical`, async () => {
     const response = await get(path);
     const doc = parseHTML(await response.text()).document;

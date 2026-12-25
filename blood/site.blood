@@ -272,7 +272,52 @@ fn render_gallery_tile(id: str, title: str, cover: str) -> str {
     out
 }
 
-/// Render a blog post row for lists (home, blog index).
+/// Render an exact Tailwind PostRow anchor for the native blog index.
+/// The caller owns the surrounding React Reveal wrapper.
+fn render_blog_post_row(
+    slug: str,
+    title: str,
+    description: str,
+    date: str,
+    date_label: str,
+    row_index: str,
+) -> str {
+    let out = std.text.with_capacity(1200)
+    std.text.push(mut out, "<a data-renderer=\"blood\" class=\"group flex items-center justify-between gap-6 border-b border-border py-6 transition-colors duration-300 hover:bg-foreground/[0.03]\" href=\"/blog/")
+
+    // Match Next Link's encodeURIComponent behavior for the path segment.
+    let encoded = ""
+    std.url.encode_component(mut encoded, slug)
+    std.text.push(mut out, encoded)
+
+    std.text.push(mut out, "\"><div class=\"flex min-w-0 items-baseline gap-6\"><span class=\"hidden font-mono text-xs text-muted-foreground sm:block\">")
+    std.text.push(mut out, escape_html(row_index))
+    std.text.push(mut out, "</span><div class=\"min-w-0\"><h3 class=\"text-balance font-heading text-xl tracking-tight sm:text-3xl\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h3>")
+    if date_label.len > 0 {
+        std.text.push(mut out, "<time dateTime=\"")
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "\" class=\"mt-2 block font-mono text-xs text-muted-foreground md:hidden\">")
+        std.text.push(mut out, escape_html(date_label))
+        std.text.push(mut out, "</time>")
+    }
+    if description.len > 0 {
+        std.text.push(mut out, "<p class=\"mt-1 line-clamp-2 max-w-xl text-sm text-muted-foreground\">")
+        std.text.push(mut out, escape_html(description))
+        std.text.push(mut out, "</p>")
+    }
+    std.text.push(mut out, "</div></div><div class=\"flex shrink-0 items-center gap-4\">")
+    if date_label.len > 0 {
+        std.text.push(mut out, "<span class=\"hidden font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground md:block\">")
+        std.text.push(mut out, escape_html(date_label))
+        std.text.push(mut out, "</span>")
+    }
+    std.text.push(mut out, "<span class=\"grid size-9 place-items-center rounded-full border border-border text-muted-foreground transition-all duration-300 group-hover:border-border-strong group-hover:text-foreground\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-right transition-transform group-hover:translate-x-0.5\" aria-hidden=\"true\"><path d=\"M5 12h14\"></path><path d=\"m12 5 7 7-7 7\"></path></svg></span></div></a>")
+    out
+}
+
+/// Render a compact blog row for the standalone Blood home page.
 fn render_post_row(slug: str, title: str, description: str, date: str) -> str {
     let out = std.text.with_capacity(400)
     std.text.push(mut out, "<a href=\"/blog/")
@@ -959,6 +1004,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
     std.sys.Fs.write("dist/index.html", home_bytes)?
 
     // ---- BLOG INDEX ----
+    // The standalone page keeps its existing compact list design.
     let blog_posts_html = std.text.with_capacity(4096)
     let bi = 0u64
     while bi < posts_count {
@@ -973,6 +1019,29 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
     let blog_index_html = render_blog_index(blog_posts_html)
     let blog_index_bytes = std.bytes.of_str(blog_index_html)
     std.sys.Fs.write("dist/blog/index.html", blog_index_bytes)?
+
+    // Native, route-scoped row artifacts. build-blood.mjs selects the native
+    // rows, wraps them in explicit slug/html records, and stages the artifact.
+    // Each record is consumed inside the existing React Reveal wrapper.
+    let blog_row_index = 0u64
+    while blog_row_index < posts_count {
+        let post = try { posts_value.at(blog_row_index)? } catch { std.NotFound { .. } => break }
+        let slug = json_str(post, "slug")
+        let title = json_str(post, "title")
+        let description = json_str(post, "description")
+        let date = json_str(post, "date")
+        let date_label = json_str(post, "dateLabel")
+        let row_index = json_str(post, "rowIndex")
+        let row_html = render_blog_post_row(slug, title, description, date, date_label, row_index)
+        let row_object = std.json.object()
+        std.json.ObjectBuilder.push(mut row_object, "slug", std.json.Value.Str { value: slug })
+        std.json.ObjectBuilder.push(mut row_object, "html", std.json.Value.Str { value: row_html })
+        let row_json = std.json.Value.encode(std.json.ObjectBuilder.finish(row_object))
+        let row_path = std.text.concat("dist/blog/rows/", std.text.concat(row_index, ".json"))
+        let _ = try { std.sys.Fs.create_dir("dist/blog/rows")? } catch { std.sys.IoError { .. } => () }
+        std.sys.Fs.write(row_path, std.bytes.of_str(row_json))?
+        blog_row_index += 1
+    }
 
     // ---- BLOG POST DETAIL PAGES ----
     let k = 0u64

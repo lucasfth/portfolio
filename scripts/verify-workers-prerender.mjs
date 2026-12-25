@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { appIsrCacheKey } from "vinext/internal/server/isr-cache";
@@ -60,19 +60,51 @@ console.log(`${scanned} packaged text files scanned for privileged keys`);
 console.log(`${files.length} immutable HTML/RSC files inspected; admin, game, Radar and Stats are request-time`);
 
 
-// Opt-in CI requirement: verify Blood marker and links in packaged /projects HTML
+// Opt-in CI requirement: verify the packaged Blood Projects and Blog slices.
 const bloodMarkerEnabled = process.env.BLOOD_MARKER_VERIFICATION === "true";
 if (bloodMarkerEnabled) {
-  const projectsPath = "/projects";
-  const htmlHash = createHash("sha256").update(appIsrCacheKey(projectsPath, "html", manifest.buildId)).digest("hex");
-  const htmlFile = join(dir, `${htmlHash}.html`);
+  const packagedHtml = (path) => {
+    const hash = createHash("sha256").update(appIsrCacheKey(path, "html", manifest.buildId)).digest("hex");
+    const file = join(dir, `${hash}.html`);
+    assert.ok(existsSync(file), `Packaged HTML is missing for ${path}`);
+    return readFileSync(file, "utf8");
+  };
 
-  const html = readFileSync(htmlFile, "utf8");
-  assert.ok(html.includes('data-renderer="blood"'), "/projects must contain data-renderer=blood marker");
+  const projectsHtml = packagedHtml("/projects");
+  assert.ok(projectsHtml.includes('data-renderer="blood"'), "/projects must contain data-renderer=blood marker");
   for (const file of readdirSync("public/content/projects")) {
     if (file.endsWith(".md")) {
-      assert.ok(html.includes(`href="/projects/${file.slice(0, -3)}"`), `Missing project link for ${file}`);
+      assert.ok(projectsHtml.includes(`href="/projects/${file.slice(0, -3)}"`), `Missing project link for ${file}`);
     }
   }
-  console.log("Blood marker and project links verified in packaged /projects HTML");
+
+  const blogPath = "/blog";
+  const blogHtml = packagedHtml(blogPath);
+  const trackedBlogRows = JSON.parse(readFileSync("lib/generated/blog-rows.json", "utf8"));
+  assert.ok(Array.isArray(trackedBlogRows), "Tracked Blog artifact must be an array");
+  assert.ok(trackedBlogRows.length > 0, "Staged Blog artifact must contain rows");
+  assert.ok(blogHtml.includes('data-renderer="blood"'), "/blog must contain native row markers");
+  for (const row of trackedBlogRows) {
+    assert.deepEqual(Object.keys(row).sort(), ["html", "slug"]);
+    assert.ok(blogHtml.includes(row.html), `Packaged /blog is missing native row ${row.slug}`);
+    assert.ok(blogHtml.includes(`href="/blog/${encodeURIComponent(row.slug)}"`), `Missing encoded Blog link for ${row.slug}`);
+  }
+
+  // The packaged HTML must retain the existing React Reveal wrappers and
+  // their deterministic 0,60,...,780ms delays around each native row. The RSC
+  // payload carries the same native row HTML through the client reference.
+  for (let index = 0; index < trackedBlogRows.length; index++) {
+    const expectedDelay = index * 60;
+    const wrapper = expectedDelay === 0
+      ? 'class="reveal">'
+      : `class="reveal" style="transition-delay:${expectedDelay}ms">`;
+    assert.ok(blogHtml.includes(wrapper), `Missing Reveal wrapper for delay ${expectedDelay}ms`);
+  }
+  const rscHash = createHash("sha256").update(appIsrCacheKey(blogPath, "rsc", manifest.buildId)).digest("hex");
+  const rsc = readFileSync(join(dir, `${rscHash}.rsc`), "utf8").replaceAll('\\"', '"');
+  for (const row of trackedBlogRows) {
+    assert.ok(rsc.includes(row.html), `Blog RSC is missing native row ${row.slug}`);
+  }
+
+  console.log("Blood marker, Projects links, Blog rows, encoded hrefs and Reveal delays verified in packaged HTML/RSC");
 }

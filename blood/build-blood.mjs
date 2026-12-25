@@ -130,6 +130,12 @@ function main() {
       console.error(`Wrapped fragment HTML -> ${fragmentJsonDest}`);
     }
 
+    // Stage route-scoped native blog rows without synthesizing markup in Node.
+    const blogRowsDir = join(distDir, "blog", "rows");
+    const blogArtifactDest = join(distDir, "blog", "blog-rows.json");
+    const blogArtifact = stageBlogRows(blogRowsDir, blogArtifactDest);
+    console.error(`Staged ${blogArtifact.length} native blog rows -> ${blogArtifactDest}`);
+
     // Copy Blood-specific assets with unique names
     cpSync(join(__dirname, "enhancements.js"), join(bloodNamespace, "enhancements.js"));
     console.error("Staged enhancements.js");
@@ -174,4 +180,44 @@ function main() {
   }
 }
 
-main();
+export function stageBlogRows(rowsDir, artifactDest) {
+  if (!existsSync(rowsDir)) {
+    throw new Error(`Native blog row directory is missing: ${rowsDir}`);
+  }
+  const rowNames = readdirSync(rowsDir)
+    .filter((name) => /^\d{2}\.json$/.test(name))
+    .sort();
+  if (rowNames.length === 0) {
+    throw new Error(`No native blog rows found in ${rowsDir}`);
+  }
+  const rows = rowNames.map((name, index) => {
+    if (name.slice(0, 2) !== String(index + 1).padStart(2, "0")) {
+      throw new Error(`Native blog row order is invalid at ${name}; expected ${String(index + 1).padStart(2, "0")}.json`);
+    }
+    const row = JSON.parse(readFileSync(join(rowsDir, name), "utf-8"));
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error(`Native blog row ${name} is not an object`);
+    }
+    if (Object.keys(row).sort().join(",") !== "html,slug") {
+      throw new Error(`Native blog row ${name} must contain exactly slug and html`);
+    }
+    if (typeof row.slug !== "string" || row.slug.length === 0) {
+      throw new Error(`Native blog row ${name} has no slug`);
+    }
+    if (typeof row.html !== "string" || !row.html.startsWith("<a ") || !row.html.endsWith("</a>")) {
+      throw new Error(`Native blog row ${name} is not a complete anchor`);
+    }
+    if (!row.html.includes(`href="/blog/${encodeURIComponent(row.slug)}"`)) {
+      throw new Error(`Native blog row ${name} href does not match its slug`);
+    }
+    return { slug: row.slug, html: row.html };
+  });
+  const slugs = rows.map((row) => row.slug);
+  if (new Set(slugs).size !== slugs.length) {
+    throw new Error("Native blog rows contain duplicate slugs");
+  }
+  writeFileSync(artifactDest, `${JSON.stringify(rows, null, 2)}\n`, "utf-8");
+  return rows;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

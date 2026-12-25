@@ -3,6 +3,10 @@ import PostRow from "@/components/PostRow";
 import Reveal from "@/components/Reveal";
 import { getBlogPosts } from "@/lib/content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
+import generatedBlogRows from "@/lib/generated/blog-rows.json";
+
+type BlogRow = { slug: string; html: string };
+const blogRows: BlogRow[] | null = generatedBlogRows as BlogRow[] | null;
 
 export const metadata = {
   title: "Blog",
@@ -39,7 +43,11 @@ export default function Blog() {
         <div>
           {posts.map((post, i) => (
             <Reveal key={post.slug} delay={i * 60}>
-              <PostRow post={post} index={i} />
+              {blogRows?.[i]?.slug === post.slug ? (
+                <div dangerouslySetInnerHTML={{ __html: blogRows[i].html }} />
+              ) : (
+                <PostRow post={post} index={i} />
+              )}
             </Reveal>
           ))}
         </div>

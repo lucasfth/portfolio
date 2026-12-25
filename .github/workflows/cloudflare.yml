@@ -62,10 +62,13 @@ jobs:
         run: |
           npm run test:blood
           node --test tests/fafnir-thumbnail.test.mjs
+          node --test tests/blog-rows.test.mjs tests/blog-rows-artifact.test.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: blood-fragment
-          path: blood/dist/projects/projects-fragment.json
+          path: |
+            blood/dist/projects/projects-fragment.json
+            blood/dist/blog/blog-rows.json
           retention-days: 1
           if-no-files-found: error
 
@@ -94,16 +97,21 @@ jobs:
           npm run test:radar
           npm run test:radar:admin-fallback
           npm run test:radar:publisher
-      - name: Download Blood fragment artifact
+      - name: Download Blood fragment artifacts
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: blood-fragment
-          path: lib/generated/
-      - name: Verify Blood fragment marker
+          path: blood-dist/
+      - name: Stage exact Blood artifacts
         run: |
-          test -s lib/generated/projects-fragment.json || { echo "ERROR: projects-fragment.json missing or empty"; exit 1; }
-          jq -e '.html | contains("data-renderer=\"blood\"")' lib/generated/projects-fragment.json >/dev/null
-          echo "Blood fragment marker verified"
+          set -euo pipefail
+          test -s blood-dist/projects/projects-fragment.json || { echo "ERROR: projects-fragment.json missing or empty"; exit 1; }
+          test -s blood-dist/blog/blog-rows.json || { echo "ERROR: blog-rows.json missing or empty"; exit 1; }
+          jq -e '.html | contains("data-renderer=\"blood\"")' blood-dist/projects/projects-fragment.json >/dev/null
+          jq -e 'type == "array" and length > 0 and all(.[]; (keys_unsorted == ["slug", "html"]) and (.html | startswith("<a data-renderer=\"blood\" ")) and (.html | endswith("</a>")))' blood-dist/blog/blog-rows.json >/dev/null
+          cp blood-dist/projects/projects-fragment.json lib/generated/projects-fragment.json
+          cp blood-dist/blog/blog-rows.json lib/generated/blog-rows.json
+          echo "Blood Projects and Blog artifacts staged exactly"
 
       - name: Build and verify the Workers artifact
         env:
@@ -122,6 +130,7 @@ jobs:
           node scripts/verify-workers-prerender.mjs
           node scripts/verify-worker-game.mjs
           node --test tests/indexing-worker.test.mjs
+          node --test tests/blog-worker-rows.test.mjs
           test "$(jq -er .name .cloudflare/output/v1/workers/default/worker.config.json)" = lucashanson-portfolio-trial-20261128
           npx --no-install cf workers versions create --prebuilt --dry-run
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

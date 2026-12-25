@@ -34,6 +34,17 @@ smoke() {
     grep -Eiq '^content-type: text/markdown([;[:space:]]|$)' "$tmp/blog.headers" &&
     test -s "$tmp/blog.md" || return 1
 
+  # Bodies and lists must be served from Blood, not the React fallback.
+  local page
+  for page in about contact privacy developers projects/fafnir; do
+    curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
+      grep -Fq 'class="md-body" data-renderer="blood"' "$tmp/page.html" || return 1
+  done
+  for page in "" aperture; do
+    curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
+      grep -Fq 'data-renderer="blood"' "$tmp/page.html" || return 1
+  done
+
   curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
     curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1
   test "$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' "$site/_vinext/static-cache/index.json")" = 404 || return 1

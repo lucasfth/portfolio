@@ -51,7 +51,7 @@ function TopList({ heading, rows }: { heading: string; rows: { name: string; cou
         {heading}
       </h2>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground/70">Nothing recorded yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
       ) : (
         <ol className="space-y-3">
           {rows.map((row, index) => (
@@ -176,7 +176,7 @@ export default function StatsLive({
           />
           {stale ? "live updates paused" : "live"}
         </p>
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground/70">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
           updated {updatedAt ? cphClock(updatedAt) : "just now"} Cph
         </p>
       </div>
@@ -201,7 +201,7 @@ export default function StatsLive({
           <h2 className="text-[11px] font-medium uppercase tracking-[0.28em] text-muted-foreground">
             Visits, last {HOURS} hours
           </h2>
-          <p className="font-mono text-[11px] text-muted-foreground/70">
+          <p className="font-mono text-[11px] text-muted-foreground">
             {hours[0]?.label} to {hours[hours.length - 1]?.label} Cph
           </p>
         </div>

@@ -426,7 +426,7 @@ export default function GameClient({
             <textarea
               id="incident-sentence"
               disabled={!ready}
-              className="mt-3 min-h-32 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm leading-7 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-border-strong focus:ring-2 focus:ring-ring/30"
+              className="mt-3 min-h-32 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm leading-7 text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-border-strong focus:ring-2 focus:ring-ring/30"
               maxLength={500}
               onChange={(event) => handleSentenceChange(event.currentTarget.value)}
               placeholder="Begin with today's date. Keep the report calm, precise, and increasingly constrained."
@@ -466,9 +466,7 @@ export default function GameClient({
                     className={`inline-flex items-center justify-end gap-1.5 pt-0.5 text-xs ${
                       passed
                         ? "text-foreground"
-                        : hasText
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground/60"
+                        : "text-muted-foreground"
                     }`}
                   >
                     {passed ? <Check aria-hidden="true" size={14} /> : "—"}
@@ -548,7 +546,7 @@ export default function GameClient({
                   <span className="sr-only">Leaderboard nickname</span>
                   <input
                     autoComplete="nickname"
-                    className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-border-strong focus:ring-2 focus:ring-ring/30"
+                    className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-border-strong focus:ring-2 focus:ring-ring/30"
                     maxLength={24}
                     onChange={(event) => setNickname(event.currentTarget.value)}
                     placeholder="Choose a nickname"

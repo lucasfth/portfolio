@@ -1,4 +1,6 @@
+import Markdown from "@/components/Markdown";
 import PageHero from "@/components/PageHero";
+import { statsCopy } from "@/lib/page-copy";
 import StatsLive from "@/components/StatsLive";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { emptyOverview, fetchStatsOverview, isStatsSetupError } from "@/lib/stats/store";
@@ -65,30 +67,7 @@ export default async function StatsPage() {
         </p>
         <StatsLive initial={overview} available={available} />
         <div className="mt-20 border-t border-border pt-8">
-          <h2 className="mb-4 text-[11px] font-medium uppercase tracking-[0.28em] text-muted-foreground">
-            What is stored
-          </h2>
-          <ul className="space-y-2 text-sm text-muted-foreground">
-            <li>The page path, for example /blog/some-post.</li>
-            <li>The referrer host when a link from another site is followed.</li>
-            <li>
-              The short browser time zone region, for example Copenhagen. Cloud hosts and
-              agents often send nothing.
-            </li>
-            <li>
-              Whether a submitted beacon has a bot-like user agent. This can be spoofed;
-              crawlers that do not run JavaScript are not counted. Referrer hosts and
-              time zone labels appear in the public lists below.
-            </li>
-            <li>
-              A keyed IP hash that rotates at Copenhagen midnight, used to estimate daily
-              unique network addresses, including bots. Shared networks can merge visitors;
-              changing networks can count one person twice. No raw IP address is stored.
-            </li>
-            <li className="pt-2 font-medium text-foreground">
-              No raw IP addresses or cookies. IP hashes are pseudonymous, not anonymous. Hosting and database providers process requests.
-            </li>
-          </ul>
+          <Markdown>{statsCopy}</Markdown>
         </div>
       </section>
     </>

@@ -111,7 +111,7 @@ if (bloodMarkerEnabled) {
   assert.ok(native, "Native page artifact must be staged");
   const slugs = (folder) => readdirSync(`public/content/${folder}`)
     .filter((file) => file.endsWith(".md")).map((file) => file.slice(0, -3));
-  const bodyRoutes = ["/about", "/contact", "/privacy", "/developers",
+  const bodyRoutes = ["/about", "/bitcoin", "/contact", "/privacy", "/developers",
     ...slugs("projects").map((slug) => `/projects/${slug}`),
     ...native.posts.map((post) => `/blog/${post.id}`)];
   for (const path of bodyRoutes) {

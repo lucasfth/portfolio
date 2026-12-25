@@ -36,7 +36,7 @@ smoke() {
 
   # Bodies and lists must be served from Blood, not the React fallback.
   local page
-  for page in about contact privacy developers projects/fafnir; do
+  for page in about bitcoin contact privacy developers stats projects/fafnir; do
     curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
       grep -Fq 'class="md-body" data-renderer="blood"' "$tmp/page.html" || return 1
   done

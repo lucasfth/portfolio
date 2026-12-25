@@ -28,7 +28,7 @@ test("native blog rows preserve the production content order and exact PostRow s
     assert.equal(content.className, "min-w-0");
 
     const [title, mobileDate, description] = [...content.children];
-    assert.equal(title.tagName, "H3");
+    assert.equal(title.tagName, "H2");
     assert.equal(title.className, "text-balance font-heading text-xl tracking-tight sm:text-3xl");
     assert.equal(mobileDate.tagName, "TIME");
     assert.deepEqual([...mobileDate.getAttributeNames()].sort(), ["class", "dateTime"]);

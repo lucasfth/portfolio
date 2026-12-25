@@ -30,9 +30,9 @@ export default function Footer() {
       <div className="relative z-10">
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
           <div className="flex flex-col gap-6">
-            <h3 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
               Navigate
-            </h3>
+            </h2>
             <ul className="flex flex-col gap-3">
               {NAV.map((item) => (
                 <li key={item.href}>
@@ -48,9 +48,9 @@ export default function Footer() {
           </div>
 
           <div className="flex flex-col gap-6">
-            <h3 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
               Socials
-            </h3>
+            </h2>
             <ul className="flex flex-col gap-3">
               {SOCIALS.map((s) => (
                 <li key={s.label}>

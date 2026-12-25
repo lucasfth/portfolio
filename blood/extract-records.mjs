@@ -17,6 +17,7 @@ import {
 import { information, person } from "../lib/agent-content.ts";
 import { PUBLIC_SITE_URL } from "../lib/public-site.js";
 import { homePhotos } from "../lib/home-photos.ts";
+import { bitcoinCopy, statsCopy } from "../lib/page-copy.ts";
 import { nativeBodyKey } from "../lib/native-body-key.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -152,6 +153,8 @@ const records = {
     ...projects.map((p) => p.body),
     ...galleries.map((g) => g.afterword),
     ...Object.values(staticPages).map((p) => p.body),
+    bitcoinCopy,
+    statsCopy,
     introText(intro),
     ...cvSections.flatMap((s) =>
       s.entries.length > 0 ? s.entries.map((e) => e.description) : [s.content]

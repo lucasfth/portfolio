@@ -28,7 +28,7 @@ export default function GalleryTile({ gallery, reveal = false }: { gallery: Gall
       </div>
 
       <div className="absolute inset-x-0 bottom-0 p-4">
-        <h3 className="font-heading text-2xl tracking-tight text-white">{gallery.title}</h3>
+        <h2 className="font-heading text-2xl tracking-tight text-white">{gallery.title}</h2>
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/70">
           {gallery.imageCount} {gallery.imageCount === 1 ? "photo" : "photos"}
         </p>

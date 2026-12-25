@@ -613,8 +613,8 @@
     background: color-mix(in srgb, var(--color-card) 70%, transparent);
   }
 
-  /* Latte contrast fixes for header, footer and homepage column. */
-  header, footer, .fn-column {
+  /* Latte text contrast (WCAG AA) for the shell and all page content. */
+  header, footer, main {
     --color-muted-foreground: #585b70;
     --color-accent: #1957cb;
   }
@@ -661,7 +661,7 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
 
 /* ---------- Field Notes (FN1) ----------
    Compact centered 860px column. Catppuccin Latte/Mocha via existing
-   --color-* variables. Editorial Georgia headings, sans body.
+   --color-* variables. Shared serif headings, sans body.
    No new colors, no shell changes, scoped to homepage only.
 */
 .fn-column {
@@ -683,7 +683,7 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
   min-width: 0;
 }
 .fn-hero-heading {
-  font-family: Georgia, var(--font-heading);
+  font-family: var(--font-heading);
   font-size: 56px;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -747,7 +747,7 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
   border-top: none;
 }
 .fn-section-title {
-  font-family: Georgia, var(--font-heading);
+  font-family: var(--font-heading);
   font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -957,9 +957,6 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
 
 /* ---- Mobile ---- */
 @media (max-width: 767px) {
-  .fn-column {
-    padding: 0 16px;
-  }
   .fn-hero {
     grid-template-columns: 1fr;
     gap: 32px;

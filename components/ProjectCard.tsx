@@ -49,7 +49,7 @@ export default function ProjectCard({ project }: { project: Project }) {
       <div className="relative p-6 sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="font-heading text-3xl tracking-tight">{project.title}</h3>
+            <h2 className="font-heading text-3xl tracking-tight">{project.title}</h2>
             {project.tagline && (
               <p className="mt-1 text-sm text-muted-foreground">{project.tagline}</p>
             )}

@@ -9,6 +9,6 @@ assert.ok(rows.length, "no Blog rows in served HTML");
 assert.equal(new Set(rows.map((row) => row.getAttribute("href"))).size, rows.length);
 for (const row of rows) {
   assert.equal(row.getAttribute("data-renderer"), "blood", row.getAttribute("href"));
-  assert.ok(row.querySelector("h3")?.textContent.trim(), row.getAttribute("href"));
+  assert.ok(row.querySelector("h2, h3")?.textContent.trim(), row.getAttribute("href"));
 }
 console.log(`Verified ${rows.length} native Blog rows in served HTML`);

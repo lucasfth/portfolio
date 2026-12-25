@@ -322,9 +322,9 @@ fn render_blog_post_row(
 
     std.text.push(mut out, "\"><div class=\"flex min-w-0 items-baseline gap-6\"><span class=\"hidden font-mono text-xs text-muted-foreground sm:block\">")
     std.text.push(mut out, escape_html(row_index))
-    std.text.push(mut out, "</span><div class=\"min-w-0\"><h3 class=\"text-balance font-heading text-xl tracking-tight sm:text-3xl\">")
+    std.text.push(mut out, "</span><div class=\"min-w-0\"><h2 class=\"text-balance font-heading text-xl tracking-tight sm:text-3xl\">")
     std.text.push(mut out, escape_html(title))
-    std.text.push(mut out, "</h3>")
+    std.text.push(mut out, "</h2>")
     if date_label.len > 0 {
         std.text.push(mut out, "<time dateTime=\"")
         std.text.push(mut out, escape_html(date))
@@ -420,9 +420,9 @@ fn render_gallery_card(id: str, title: str, cover: str, count_label: str, reveal
         push_image_candidate(mut out, encoded, "1920")
         std.text.push(mut out, "\" class=\"absolute inset-0 h-full w-full object-cover\" />")
     }
-    std.text.push(mut out, "<div class=\"absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent\"></div></div><div class=\"absolute inset-x-0 bottom-0 p-4\"><h3 class=\"font-heading text-2xl tracking-tight text-white\">")
+    std.text.push(mut out, "<div class=\"absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent\"></div></div><div class=\"absolute inset-x-0 bottom-0 p-4\"><h2 class=\"font-heading text-2xl tracking-tight text-white\">")
     std.text.push(mut out, escape_html(title))
-    std.text.push(mut out, "</h3><p class=\"font-mono text-[11px] uppercase tracking-[0.14em] text-white/70\">")
+    std.text.push(mut out, "</h2><p class=\"font-mono text-[11px] uppercase tracking-[0.14em] text-white/70\">")
     std.text.push(mut out, escape_html(count_label))
     std.text.push(mut out, "</p></div></a>\n")
     out

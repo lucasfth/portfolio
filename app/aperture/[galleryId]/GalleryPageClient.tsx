@@ -48,7 +48,7 @@ export default function GalleryPageClient({
               {description}
             </p>
           )}
-          <p className="mt-4 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground/70">
+          <p className="mt-4 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">
             <Camera size={14} />
             {images.length} {images.length === 1 ? "photo" : "photos"}
           </p>

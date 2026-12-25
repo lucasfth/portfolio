@@ -11,10 +11,13 @@ import {
   getGalleries,
   getFrontpage,
   getGalleryImages,
+  introText,
   parseFrontpage,
 } from "../lib/content.ts";
 import { information, person } from "../lib/agent-content.ts";
 import { PUBLIC_SITE_URL } from "../lib/public-site.js";
+import { homePhotos } from "../lib/home-photos.ts";
+import { nativeBodyKey } from "../lib/native-body-key.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..");
@@ -102,9 +105,11 @@ const records = {
       description: g.description,
       cover: g.cover || "",
       imageCount: g.imageCount,
+      countLabel: `${g.imageCount} ${g.imageCount === 1 ? "photo" : "photos"}`,
       afterword: g.afterword || "",
     })),
     galleryImages,
+    homePhotos,
     staticPages,
     person,
   };
@@ -139,6 +144,23 @@ const records = {
   }
 
   const processedRecords = replaceNonAscii(records);
+
+  // Every Markdown source the site renders, unmodified: entities would show up
+  // literally inside code blocks, and the key must match the page's own source.
+  const sources = [
+    ...posts.map((p) => p.body),
+    ...projects.map((p) => p.body),
+    ...galleries.map((g) => g.afterword),
+    ...Object.values(staticPages).map((p) => p.body),
+    introText(intro),
+    ...cvSections.flatMap((s) =>
+      s.entries.length > 0 ? s.entries.map((e) => e.description) : [s.content]
+    ),
+  ].filter(Boolean);
+  processedRecords.bodies = [...new Set(sources)].map((markdown) => ({
+    key: nativeBodyKey(markdown),
+    markdown,
+  }));
 
   const outPath = join(__dirname, "records.json");
   writeFileSync(outPath, JSON.stringify(processedRecords, null, 2), "utf8");

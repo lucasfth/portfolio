@@ -5,15 +5,34 @@ import Link from "next/link";
 import Image from "next/image";
 import CodeBlock from "./LazyCodeBlock";
 import Mermaid from "./Mermaid";
+import { nativeBody } from "@/lib/native-pages";
 
 /**
  * Shared markdown renderer (replaces the old TextSection).
  * Server component: react-markdown never ships to the browser. Only the
  * interactive leaves (CodeBlock, Mermaid) are client components.
+ * Bodies rendered by Blood are embedded as is; react-markdown is the fallback.
  * - Internal links use next/link, external links open in a new tab.
  * - Images use next/image for optimization.
  */
 export default function Markdown({ children }: { children: string }) {
+  const native = nativeBody(children);
+  if (native) {
+    return (
+      <div className="md-body" data-renderer="blood">
+        {native.map((part, i) => {
+          if ("html" in part) {
+            return <div key={i} className="contents" dangerouslySetInnerHTML={{ __html: part.html }} />;
+          }
+          const code = part.code.replace(/\n$/, "");
+          return part.language === "mermaid"
+            ? <Mermaid key={i} chart={code} />
+            : <pre key={i}><CodeBlock language={part.language} code={code} /></pre>;
+        })}
+      </div>
+    );
+  }
+
   const renderCode = ({
     inline,
     className,

@@ -221,6 +221,36 @@ fn render_theme_image(light: str, dark: str, alt: str, attrs: str) -> str {
     out
 }
 
+fn push_thumb_srcset(mut out: str, src: str) {
+    let encoded = ""
+    std.url.encode_component(mut encoded, src)
+    push_image_candidate(mut out, encoded, "64")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "128")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "256")
+}
+
+/// Render an optimised 64px project thumbnail that follows the site theme.
+fn render_project_thumb(light: str, dark: str) -> str {
+    let out = std.text.with_capacity(900)
+    let themed = light.len > 0 && light != dark
+    if themed {
+        std.text.push(mut out, "<picture>\n<source media=\"(prefers-color-scheme: light)\" sizes=\"64px\" srcset=\"")
+        push_thumb_srcset(mut out, light)
+        std.text.push(mut out, "\" />\n")
+    }
+    let encoded = ""
+    std.url.encode_component(mut encoded, dark)
+    std.text.push(mut out, "<img src=\"")
+    push_image_url(mut out, encoded, "128")
+    std.text.push(mut out, "\" sizes=\"64px\" srcset=\"")
+    push_thumb_srcset(mut out, dark)
+    std.text.push(mut out, "\" alt=\"\" width=\"64\" height=\"64\" loading=\"lazy\" decoding=\"async\" class=\"fn-project-thumb\" />\n")
+    if themed { std.text.push(mut out, "</picture>\n") }
+    out
+}
+
 /// Render a project row for the home page and projects index.
 fn render_project_row(slug: str, title: str, description: str, image: str, image_light: str, image_dark: str, index: bool) -> str {
     let out = std.text.with_capacity(400)
@@ -236,7 +266,7 @@ fn render_project_row(slug: str, title: str, description: str, image: str, image
         std.text.push(mut out, escape_html(title))
         std.text.push(mut out, "\">\n")
 
-        std.text.push(mut out, render_theme_image(light_img, dark_img, "", " width=\"64\" height=\"64\" class=\"fn-project-thumb\""))
+        std.text.push(mut out, render_project_thumb(light_img, dark_img))
         std.text.push(mut out, "</a>\n")
     }
 
@@ -317,30 +347,84 @@ fn render_blog_post_row(
     out
 }
 
-/// Render a compact blog row for the standalone Blood home page.
-fn render_post_row(slug: str, title: str, description: str, date: str) -> str {
-    let out = std.text.with_capacity(400)
+/// Render a compact Field Notes blog row, shared by every home page list.
+fn render_post_row(slug: str, title: str, description: str, date: str, date_label: str) -> str {
+    let out = std.text.with_capacity(500)
+    let encoded = ""
+    std.url.encode_component(mut encoded, slug)
     std.text.push(mut out, "<a href=\"/blog/")
-    std.text.push(mut out, escape_html(slug))
-    std.text.push(mut out, "\" class=\"fn-post-row\">\n")
-    std.text.push(mut out, "<div class=\"fn-post-content\">\n")
-    std.text.push(mut out, "<h3 class=\"fn-post-title\">")
+    std.text.push(mut out, encoded)
+    std.text.push(mut out, "\" class=\"fn-post-row\"><div class=\"fn-post-content\"><h3 class=\"fn-post-title\">")
     std.text.push(mut out, escape_html(title))
-    std.text.push(mut out, "</h3>\n")
+    std.text.push(mut out, "</h3>")
     if description.len > 0 {
         std.text.push(mut out, "<p class=\"fn-post-desc\">")
         std.text.push(mut out, escape_html(description))
-        std.text.push(mut out, "</p>\n")
+        std.text.push(mut out, "</p>")
     }
-    std.text.push(mut out, "</div>\n")
-    if date.len > 0 {
+    std.text.push(mut out, "</div>")
+    if date_label.len > 0 {
         std.text.push(mut out, "<time datetime=\"")
         std.text.push(mut out, escape_html(date))
         std.text.push(mut out, "\" class=\"fn-post-date\">")
-        std.text.push(mut out, escape_html(date))
-        std.text.push(mut out, "</time>\n")
+        std.text.push(mut out, escape_html(date_label))
+        std.text.push(mut out, "</time>")
     }
     std.text.push(mut out, "</a>\n")
+    out
+}
+
+/// Push one optimizer URL for an already component-encoded image path.
+fn push_image_url(mut out: str, encoded: str, width: str) {
+    std.text.push(mut out, "/_next/image?url=")
+    std.text.push(mut out, encoded)
+    std.text.push(mut out, "&amp;w=")
+    std.text.push(mut out, width)
+    std.text.push(mut out, "&amp;q=75")
+}
+
+/// Push one `url 640w` srcset candidate.
+fn push_image_candidate(mut out: str, encoded: str, width: str) {
+    push_image_url(mut out, encoded, width)
+    std.text.push(mut out, " ")
+    std.text.push(mut out, width)
+    std.text.push(mut out, "w")
+}
+
+/// Render a gallery card for the aperture index, matching GalleryTile.tsx.
+fn render_gallery_card(id: str, title: str, cover: str, count_label: str, reveal: bool) -> str {
+    let out = std.text.with_capacity(1800)
+    let encoded_id = ""
+    std.url.encode_component(mut encoded_id, id)
+    std.text.push(mut out, "<a data-renderer=\"blood\" class=\"group relative block overflow-hidden rounded-[var(--media-radius)] border border-border\" href=\"/aperture/")
+    std.text.push(mut out, encoded_id)
+    std.text.push(mut out, "\"><div class=\"relative aspect-[4/5] w-full overflow-hidden\"")
+    if reveal { std.text.push(mut out, " data-terminal-media=\"true\"") }
+    std.text.push(mut out, ">")
+    if cover.len > 0 {
+        let encoded = ""
+        std.url.encode_component(mut encoded, cover)
+        std.text.push(mut out, "<img src=\"")
+        push_image_url(mut out, encoded, "1920")
+        std.text.push(mut out, "\" alt=\"")
+        std.text.push(mut out, escape_html(title))
+        std.text.push(mut out, "\" loading=\"lazy\" decoding=\"async\" sizes=\"(max-width: 768px) 50vw, 25vw\" srcset=\"")
+        push_image_candidate(mut out, encoded, "640")
+        std.text.push(mut out, ", ")
+        push_image_candidate(mut out, encoded, "750")
+        std.text.push(mut out, ", ")
+        push_image_candidate(mut out, encoded, "828")
+        std.text.push(mut out, ", ")
+        push_image_candidate(mut out, encoded, "1080")
+        std.text.push(mut out, ", ")
+        push_image_candidate(mut out, encoded, "1920")
+        std.text.push(mut out, "\" class=\"absolute inset-0 h-full w-full object-cover\" />")
+    }
+    std.text.push(mut out, "<div class=\"absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent\"></div></div><div class=\"absolute inset-x-0 bottom-0 p-4\"><h3 class=\"font-heading text-2xl tracking-tight text-white\">")
+    std.text.push(mut out, escape_html(title))
+    std.text.push(mut out, "</h3><p class=\"font-mono text-[11px] uppercase tracking-[0.14em] text-white/70\">")
+    std.text.push(mut out, escape_html(count_label))
+    std.text.push(mut out, "</p></div></a>\n")
     out
 }
 
@@ -884,6 +968,180 @@ fn render_not_found() -> str {
     out
 }
 
+fn find_or_end(s: str, needle: str, from: u64) -> u64 {
+    try { std.text.find_from(s, needle, from)? } catch { std.NotFound { .. } => s.len }
+}
+
+/// Undo HTML text escaping, for code handed to the interactive highlighter.
+fn unescape_html(s: str) -> str {
+    let a = std.text.replace(s, "&lt;", "<")
+    let b = std.text.replace(a, "&gt;", ">")
+    let c = std.text.replace(b, "&quot;", "\"")
+    let d = std.text.replace(c, "&#39;", "'")
+    let out = std.text.with_capacity(s.len)
+    std.text.push(mut out, std.text.replace(d, "&amp;", "&"))
+    out
+}
+
+/// Apply the site's link and image contract to rendered Markdown.
+/// External links open in a new tab and say so; local images are responsive.
+fn native_html(html: str) -> str {
+    let out = std.text.with_capacity(html.len * 2)
+    let link = "<a href=\""
+    let image = "<img src=\""
+    let external = false
+    let at = 0u64
+    while at < html.len {
+        let next = find_or_end(html, "<", at)
+        std.text.push(mut out, html[at..next])
+        at = next
+        if at < html.len {
+            if std.text.matches_at(html, at, link) {
+                let start = at + link.len
+                let end = find_or_end(html, "\"", start)
+                let href = html[start..end]
+                external = !(std.text.starts_with(href, "/") || std.text.starts_with(href, "#"))
+                std.text.push(mut out, link)
+                std.text.push(mut out, href)
+                if external { std.text.push(mut out, "\" target=\"_blank\" rel=\"noopener noreferrer") }
+                at = end
+            } else if std.text.matches_at(html, at, "</a>") {
+                if external { std.text.push(mut out, "<span class=\"sr-only\"> (opens in a new tab)</span>") }
+                std.text.push(mut out, "</a>")
+                external = false
+                at += 4
+            } else if std.text.matches_at(html, at, image) {
+                let start = at + image.len
+                let end = find_or_end(html, "\"", start)
+                let close = find_or_end(html, ">", end)
+                let src = html[start..end]
+                std.text.push(mut out, "<span class=\"block\"><img loading=\"lazy\" decoding=\"async\" width=\"1200\" height=\"800\" style=\"width:100%;height:auto\" src=\"")
+                if std.text.starts_with(src, "/") {
+                    let encoded = ""
+                    std.url.encode_component(mut encoded, src)
+                    push_image_url(mut out, encoded, "1920")
+                    std.text.push(mut out, "\" sizes=\"(max-width: 768px) 100vw, 1200px\" srcset=\"")
+                    push_image_candidate(mut out, encoded, "640")
+                    std.text.push(mut out, ", ")
+                    push_image_candidate(mut out, encoded, "828")
+                    std.text.push(mut out, ", ")
+                    push_image_candidate(mut out, encoded, "1200")
+                    std.text.push(mut out, ", ")
+                    push_image_candidate(mut out, encoded, "1920")
+                } else {
+                    std.text.push(mut out, src)
+                }
+                std.text.push(mut out, html[end..close])
+                std.text.push(mut out, "></span>")
+                at = close + 1
+            } else {
+                std.text.push(mut out, "<")
+                at += 1
+            }
+        }
+    }
+    out
+}
+
+/// Split a body into native HTML and the fenced code that needs a client component.
+fn native_body(key: str, markdown: str) -> std.json.Value {
+    let html = md.to_html_with(markdown, md.Options.gfm())
+    let marker = "<pre><code class=\"language-"
+    let parts: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let at = 0u64
+    while at < html.len {
+        let fence = find_or_end(html, marker, at)
+        if fence > at {
+            let part = std.json.object()
+            std.json.ObjectBuilder.push(mut part, "html", std.json.Value.Str { value: native_html(html[at..fence]) })
+            parts.push(std.json.ObjectBuilder.finish(part))
+        }
+        at = fence
+        if fence < html.len {
+            let lang_start = fence + marker.len
+            let lang_end = find_or_end(html, "\"", lang_start)
+            let code_start = find_or_end(html, ">", lang_end) + 1
+            let code_end = find_or_end(html, "</code></pre>", code_start)
+            let part = std.json.object()
+            std.json.ObjectBuilder.push(mut part, "language", std.json.Value.Str { value: html[lang_start..lang_end].clone() })
+            std.json.ObjectBuilder.push(mut part, "code", std.json.Value.Str { value: unescape_html(html[code_start..code_end]) })
+            parts.push(std.json.ObjectBuilder.finish(part))
+            at = code_end + 13
+        }
+    }
+    let body = std.json.object()
+    std.json.ObjectBuilder.push(mut body, "key", std.json.Value.Str { value: key.clone() })
+    std.json.ObjectBuilder.push(mut body, "parts", std.json.Value.List { items: parts })
+    std.json.ObjectBuilder.finish(body)
+}
+
+fn native_row(id: str, html: str) -> std.json.Value {
+    let row = std.json.object()
+    std.json.ObjectBuilder.push(mut row, "id", std.json.Value.Str { value: id.clone() })
+    std.json.ObjectBuilder.push(mut row, "html", std.json.Value.Str { value: html.clone() })
+    std.json.ObjectBuilder.finish(row)
+}
+
+/// Everything the Vinext shell embeds natively beyond the Blog and Projects indexes.
+fn native_pages(records: std.json.Value) -> str fails { std.NotFound } {
+    let bodies: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let sources = records.get("bodies")?
+    let a = 0u64
+    while a < sources.len() {
+        let source = sources.at(a)?
+        bodies.push(native_body(json_str(source, "key"), json_str(source, "markdown")))
+        a += 1
+    }
+
+    let posts: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let post_records = records.get("posts")?
+    let b = 0u64
+    while b < post_records.len() {
+        let post = post_records.at(b)?
+        let slug = json_str(post, "slug")
+        posts.push(native_row(slug, render_post_row(slug, json_str(post, "title"), json_str(post, "description"), json_str(post, "date"), json_str(post, "dateLabel"))))
+        b += 1
+    }
+
+    let projects: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let project_records = records.get("projects")?
+    let c = 0u64
+    while c < std.num.min<u64>(project_records.len(), 4) {
+        let project = project_records.at(c)?
+        let slug = json_str(project, "slug")
+        projects.push(native_row(slug, render_project_row(slug, json_str(project, "title"), json_str(project, "description"), json_str(project, "image"), json_str(project, "imageLight"), json_str(project, "imageDark"), false)))
+        c += 1
+    }
+
+    let photos: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let photo_records = records.get("homePhotos")?
+    let d = 0u64
+    while d < photo_records.len() {
+        let photo = photo_records.at(d)?
+        let id = json_str(photo, "id")
+        photos.push(native_row(id, render_gallery_tile(id, json_str(photo, "title"), json_str(photo, "src"))))
+        d += 1
+    }
+
+    let galleries: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let gallery_records = records.get("galleries")?
+    let e = 0u64
+    while e < gallery_records.len() {
+        let gallery = gallery_records.at(e)?
+        let id = json_str(gallery, "id")
+        galleries.push(native_row(id, render_gallery_card(id, json_str(gallery, "title"), json_str(gallery, "cover"), json_str(gallery, "countLabel"), e < 4)))
+        e += 1
+    }
+
+    let pages = std.json.object()
+    std.json.ObjectBuilder.push(mut pages, "bodies", std.json.Value.List { items: bodies })
+    std.json.ObjectBuilder.push(mut pages, "posts", std.json.Value.List { items: posts })
+    std.json.ObjectBuilder.push(mut pages, "projects", std.json.Value.List { items: projects })
+    std.json.ObjectBuilder.push(mut pages, "photos", std.json.Value.List { items: photos })
+    std.json.ObjectBuilder.push(mut pages, "galleries", std.json.Value.List { items: galleries })
+    std.json.Value.encode(std.json.ObjectBuilder.finish(pages))
+}
+
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad, std.NotFound } {
     let records_text = std.sys.Fs.read_text("records.json")?
     let records = std.json.Value.parse(records_text)?
@@ -933,7 +1191,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let title = json_str(post, "title")
         let description = json_str(post, "description")
         let date = json_str(post, "date")
-        std.text.push(mut featured_posts_html, render_post_row(slug, title, description, date))
+        std.text.push(mut featured_posts_html, render_post_row(slug, title, description, date, json_str(post, "dateLabel")))
         i += 1
     }
 
@@ -946,7 +1204,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let title = json_str(post, "title")
         let description = json_str(post, "description")
         let date = json_str(post, "date")
-        std.text.push(mut remaining_posts_html, render_post_row(slug, title, description, date))
+        std.text.push(mut remaining_posts_html, render_post_row(slug, title, description, date, json_str(post, "dateLabel")))
         j += 1
     }
 
@@ -1013,7 +1271,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let title = json_str(post, "title")
         let description = json_str(post, "description")
         let date = json_str(post, "date")
-        std.text.push(mut blog_posts_html, render_post_row(slug, title, description, date))
+        std.text.push(mut blog_posts_html, render_post_row(slug, title, description, date, json_str(post, "dateLabel")))
         bi += 1
     }
     let blog_index_html = render_blog_index(blog_posts_html)
@@ -1270,6 +1528,9 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
     let not_found_html = render_not_found()
     let not_found_bytes = std.bytes.of_str(not_found_html)
     std.sys.Fs.write("dist/404.html", not_found_bytes)?
+
+    // ---- NATIVE PAGE PARTS FOR THE VINEXT SHELL ----
+    std.sys.Fs.write("dist/native-pages.json", std.bytes.of_str(native_pages(records)?))?
 
     std.sys.Stdio.write_out("site generation complete\n")?
     0

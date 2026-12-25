@@ -106,5 +106,28 @@ if (bloodMarkerEnabled) {
     assert.ok(rsc.includes(row.html), `Blog RSC is missing native row ${row.slug}`);
   }
 
+  // Every page body and list must come from Blood, never the React fallback.
+  const native = JSON.parse(readFileSync("lib/generated/native-pages.json", "utf8"));
+  assert.ok(native, "Native page artifact must be staged");
+  const slugs = (folder) => readdirSync(`public/content/${folder}`)
+    .filter((file) => file.endsWith(".md")).map((file) => file.slice(0, -3));
+  const bodyRoutes = ["/about", "/contact", "/privacy", "/developers",
+    ...slugs("projects").map((slug) => `/projects/${slug}`),
+    ...native.posts.map((post) => `/blog/${post.id}`)];
+  for (const path of bodyRoutes) {
+    const html = packagedHtml(path);
+    const bodies = html.match(/<div class="md-body"[^>]*>/g) ?? [];
+    assert.ok(bodies.length > 0, `${path} has no rendered body`);
+    assert.ok(bodies.every((tag) => tag.includes('data-renderer="blood"')), `${path} fell back to React Markdown`);
+  }
+  const homeHtml = packagedHtml("/");
+  for (const row of [...native.posts, ...native.projects, ...native.photos]) {
+    assert.ok(homeHtml.includes(row.html), `Homepage is missing native row ${row.id}`);
+  }
+  const apertureHtml = packagedHtml("/aperture");
+  for (const row of native.galleries) {
+    assert.ok(apertureHtml.includes(row.html), `/aperture is missing native tile ${row.id}`);
+  }
+
   console.log("Blood marker, Projects links, Blog rows, encoded hrefs and Reveal delays verified in packaged HTML/RSC");
 }

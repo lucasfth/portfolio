@@ -1,3 +1,5 @@
+import NativeList from "@/components/NativeList";
+import { homePhotos } from "@/lib/home-photos";
 import ThemeImage from "@/components/ThemeImage";
 import { person } from "@/lib/agent-content";
 import Hero from "@/components/Hero";
@@ -31,12 +33,6 @@ export default async function Home() {
   const featuredPosts = posts.slice(0, 3);
   const remainingPosts = posts.slice(3);
 
-  const aperturePhotos = [
-    { id: "urban", title: "Urban", src: "/images/urban/DSCF1786.jpg" },
-    { id: "nature", title: "Nature", src: "/images/nature/DSCF2081.jpg" },
-    { id: "snow", title: "Snow", src: "/images/snow/DSCF5101-1.jpg" },
-  ];
-
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }} />
@@ -49,7 +45,7 @@ export default async function Home() {
         {featuredPosts.length > 0 && (
           <section className="fn-section" id="writing">
             <h2 className="fn-section-title">Writing</h2>
-            <div className="fn-ruled-list">
+            <NativeList kind="posts" ids={featuredPosts.map((p) => p.slug)} className="fn-ruled-list">
               {featuredPosts.map((post) => {
                 const date = formatDate(post.date);
                 return (
@@ -72,7 +68,7 @@ export default async function Home() {
                   </a>
                 );
               })}
-            </div>
+            </NativeList>
             <a href="/blog" className="fn-archive-link">
               All posts
             </a>
@@ -82,8 +78,8 @@ export default async function Home() {
         {/* Aperture — urban, nature, snow linked to original photos */}
         <section className="fn-section" id="aperture">
           <h2 className="fn-section-title">Aperture</h2>
-          <div className="fn-aperture-strip">
-            {aperturePhotos.map((photo) => (
+          <NativeList kind="photos" ids={homePhotos.map((p) => p.id)} className="fn-aperture-strip">
+            {homePhotos.map((photo) => (
               <a
                 key={photo.id}
                 href={`/aperture/${encodeURIComponent(photo.id)}`}
@@ -99,7 +95,7 @@ export default async function Home() {
                 <span className="fn-aperture-label">{photo.title}</span>
               </a>
             ))}
-          </div>
+          </NativeList>
           <a href="/aperture" className="fn-archive-link">
             All photographs
           </a>
@@ -109,7 +105,7 @@ export default async function Home() {
         {projects.length > 0 && (
           <section className="fn-section" id="projects">
             <h2 className="fn-section-title">Projects</h2>
-            <div className="fn-ruled-list">
+            <NativeList kind="projects" ids={projects.map((p) => p.slug)} className="fn-ruled-list">
               {projects.map((project) => (
                 <article key={project.slug} className="fn-project-row">
                   {(project.image || project.imageLight || project.imageDark) && (
@@ -140,7 +136,7 @@ export default async function Home() {
                   </div>
                 </article>
               ))}
-            </div>
+            </NativeList>
             <a href="/projects" className="fn-archive-link">
               All projects
             </a>
@@ -154,7 +150,7 @@ export default async function Home() {
               <summary className="fn-details-summary">
                 More writing ({remainingPosts.length})
               </summary>
-              <div className="fn-ruled-list fn-details-content">
+              <NativeList kind="posts" ids={remainingPosts.map((p) => p.slug)} className="fn-ruled-list fn-details-content">
                 {remainingPosts.map((post) => {
                   const date = formatDate(post.date);
                   return (
@@ -177,7 +173,7 @@ export default async function Home() {
                     </a>
                   );
                 })}
-              </div>
+              </NativeList>
             </details>
           </section>
         )}

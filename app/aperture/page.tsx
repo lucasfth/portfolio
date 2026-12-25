@@ -1,5 +1,6 @@
 import PageHero from "@/components/PageHero";
 import GalleryTile from "@/components/GalleryTile";
+import NativeList from "@/components/NativeList";
 import { getGalleries } from "@/lib/content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
@@ -33,11 +34,11 @@ export default function Aperture() {
         description="Why Aperture? 'Portfolio' was taken, so I chose Aperture. Here is a selection of moments I have captured — I'm still finding my style, but I like moody, minimalistic, or something with texture like a painting."
       />
       <section className="mx-auto w-full max-w-6xl px-6 pb-24">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <NativeList kind="galleries" ids={galleries.map((g) => g.id)} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {galleries.map((g, i) => (
             <GalleryTile key={g.id} gallery={g} reveal={i < 4} />
           ))}
-        </div>
+        </NativeList>
       </section>
     </>
   );

@@ -63,12 +63,14 @@ jobs:
           npm run test:blood
           node --test tests/fafnir-thumbnail.test.mjs
           node --test tests/blog-rows.test.mjs tests/blog-rows-artifact.test.mjs
+          node --test tests/native-pages.test.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: blood-fragment
           path: |
             blood/dist/projects/projects-fragment.json
             blood/dist/blog/blog-rows.json
+            blood/dist/native-pages.json
           retention-days: 1
           if-no-files-found: error
 
@@ -109,6 +111,9 @@ jobs:
           test -s blood-dist/blog/blog-rows.json || { echo "ERROR: blog-rows.json missing or empty"; exit 1; }
           jq -e '.html | contains("data-renderer=\"blood\"")' blood-dist/projects/projects-fragment.json >/dev/null
           jq -e 'type == "array" and length > 0 and all(.[]; (keys_unsorted == ["slug", "html"]) and (.html | startswith("<a data-renderer=\"blood\" ")) and (.html | endswith("</a>")))' blood-dist/blog/blog-rows.json >/dev/null
+          test -s blood-dist/native-pages.json || { echo "ERROR: native-pages.json missing or empty"; exit 1; }
+          jq -e '[.bodies, .posts, .projects, .photos, .galleries] | all(type == "array" and length > 0)' blood-dist/native-pages.json >/dev/null
+          cp blood-dist/native-pages.json lib/generated/native-pages.json
           cp blood-dist/projects/projects-fragment.json lib/generated/projects-fragment.json
           cp blood-dist/blog/blog-rows.json lib/generated/blog-rows.json
           echo "Blood Projects and Blog artifacts staged exactly"

@@ -5,23 +5,13 @@ import ExperienceTimeline from "@/components/ExperienceTimeline";
 import { information } from "@/lib/agent-content";
 import {
   getFrontpage,
+  introText,
   parseFrontpage,
   type FrontpageSection,
 } from "@/lib/content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 const page = information.about;
-
-function introText(markdown: string): string {
-  return markdown
-    .split("\n")
-    .filter(
-      (l) =>
-        !l.trim().startsWith("#") && !/^!\s*\[profile picture\]/i.test(l.trim())
-    )
-    .join("\n")
-    .trim();
-}
 
 function AboutSection({ section }: { section: FrontpageSection }) {
   return (

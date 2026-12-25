@@ -360,7 +360,8 @@
 .entry-description .md-body a:hover {
   text-decoration-color: currentColor;
 }
-.md-body > *:first-child { margin-top: 0; }
+.md-body > *:first-child,
+.md-body > .contents:first-child > *:first-child { margin-top: 0; }
 .md-body p { margin: 1.25rem 0; }
 .md-body h2 {
   font-size: 2.2rem;

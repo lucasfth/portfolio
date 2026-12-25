@@ -468,3 +468,15 @@ function parseEntries(content: string): ExperienceEntry[] {
 
   return entries;
 }
+
+/** Frontpage intro without headings or the portrait placeholder. */
+export function introText(markdown: string): string {
+  return markdown
+    .split("\n")
+    .filter(
+      (l) =>
+        !l.trim().startsWith("#") && !/^!\s*\[profile picture\]/i.test(l.trim())
+    )
+    .join("\n")
+    .trim();
+}

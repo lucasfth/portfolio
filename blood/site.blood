@@ -202,24 +202,54 @@ fn render_detail_header(back_link: str, back_text: str, date: str, title: str, i
     out
 }
 
+fn render_theme_image(light: str, dark: str, alt: str, attrs: str) -> str {
+    let out = std.text.with_capacity(240)
+    let themed = light.len > 0 && light != dark
+    if themed {
+        std.text.push(mut out, "<picture>\n<source media=\"(prefers-color-scheme: light)\" srcset=\"")
+        std.text.push(mut out, escape_html(light))
+        std.text.push(mut out, "\" />\n")
+    }
+    std.text.push(mut out, "<img src=\"")
+    std.text.push(mut out, escape_html(dark))
+    std.text.push(mut out, "\" alt=\"")
+    std.text.push(mut out, escape_html(alt))
+    std.text.push(mut out, "\"")
+    std.text.push(mut out, attrs)
+    std.text.push(mut out, " />\n")
+    if themed { std.text.push(mut out, "</picture>\n") }
+    out
+}
+
 /// Render a project row for the home page and projects index.
-fn render_project_row(slug: str, title: str, description: str, image: str) -> str {
+fn render_project_row(slug: str, title: str, description: str, image: str, image_light: str, image_dark: str, index: bool) -> str {
     let out = std.text.with_capacity(400)
     std.text.push(mut out, "<article class=\"fn-project-row\">\n")
-    if image.len > 0 {
+
+    // Resolve theme images
+    let (light_img, dark_img) = resolve_theme_image(image, image_light, image_dark)
+
+    if dark_img.len > 0 {
         std.text.push(mut out, "<a href=\"/projects/")
         std.text.push(mut out, escape_html(slug))
         std.text.push(mut out, "\" class=\"fn-project-thumb-link\" aria-label=\"")
         std.text.push(mut out, escape_html(title))
-        std.text.push(mut out, "\">\n<img src=\"")
-        std.text.push(mut out, escape_html(image))
-        std.text.push(mut out, "\" alt=\"\" width=\"64\" height=\"64\" class=\"fn-project-thumb\" />\n</a>\n")
+        std.text.push(mut out, "\">\n")
+
+        std.text.push(mut out, render_theme_image(light_img, dark_img, "", " width=\"64\" height=\"64\" class=\"fn-project-thumb\""))
+        std.text.push(mut out, "</a>\n")
     }
-    std.text.push(mut out, "<div class=\"fn-project-info\">\n<h3 class=\"fn-project-title\">\n<a href=\"/projects/")
+
+    let heading = if index { "h2" } else { "h3" }
+    std.text.push(mut out, "<div class=\"fn-project-info\">\n<")
+    std.text.push(mut out, heading)
+    std.text.push(mut out, " class=\"fn-project-title\">\n<a href=\"/projects/")
     std.text.push(mut out, escape_html(slug))
     std.text.push(mut out, "\">")
     std.text.push(mut out, escape_html(title))
-    std.text.push(mut out, "</a>\n</h3>\n<p class=\"fn-project-desc\">")
+    std.text.push(mut out, "</a>\n</")
+    std.text.push(mut out, heading)
+    std.text.push(mut out, ">\n<p class=\"fn-project-desc\">")
     std.text.push(mut out, escape_html(description))
     std.text.push(mut out, "</p>\n</div>\n</article>\n")
     out
@@ -474,7 +504,7 @@ fn render_projects_index(projects_html: str) -> str {
 }
 
 /// Render a single project detail page.
-fn render_project_detail(slug: str, title: str, tagline: str, description: str, keywords: str, image: str, tags_html: str, body_html: str) -> str {
+fn render_project_detail(slug: str, title: str, tagline: str, description: str, keywords: str, image: str, image_light: str, image_dark: str, tags_html: str, body_html: str) -> str {
     let canonical = std.text.concat("https://www.lucashanson.dk/projects/", slug)
 
     let out = std.text.with_capacity(8192)
@@ -499,15 +529,17 @@ fn render_project_detail(slug: str, title: str, tagline: str, description: str, 
         std.text.push(mut out, tags_html)
         std.text.push(mut out, "</div>\n")
     }
-    if image.len > 0 {
+
+    // Resolve theme images for the detail page
+    let (light_img, dark_img) = resolve_theme_image(image, image_light, image_dark)
+
+    if dark_img.len > 0 {
         std.text.push(mut out, "<figure style=\"margin-top: 40px;\">\n")
-        std.text.push(mut out, "<img src=\"")
-        std.text.push(mut out, escape_html(image))
-        std.text.push(mut out, "\" alt=\"")
-        std.text.push(mut out, escape_html(title))
-        std.text.push(mut out, "\" style=\"width: 100%; border-radius: 9px;\" />\n")
+
+        std.text.push(mut out, render_theme_image(light_img, dark_img, title, " style=\"width: 100%; border-radius: 9px;\""))
         std.text.push(mut out, "</figure>\n")
     }
+
     std.text.push(mut out, "</header>\n")
     std.text.push(mut out, "<article class=\"md-body\" style=\"padding-bottom: 64px;\">\n")
     std.text.push(mut out, body_html)
@@ -751,6 +783,28 @@ fn json_arr(v: std.json.Value, key: str) -> std.json.Value {
     result
 }
 
+/// Resolve theme image sources, returning (light, dark) image paths.
+/// A lone source works in both themes; explicit variants win over the base.
+fn resolve_theme_image(image: str, image_light: str, image_dark: str) -> (str, str) {
+    let light = if image_light.len > 0 {
+        image_light.clone()
+    } else if image.len > 0 {
+        image.clone()
+    } else {
+        image_dark.clone()
+    };
+
+    let dark = if image_dark.len > 0 {
+        image_dark.clone()
+    } else if image.len > 0 {
+        image.clone()
+    } else {
+        image_light.clone()
+    };
+
+    (light, dark)
+}
+
 
 /// Render a 404 not found page with shared shell.
 fn render_not_found() -> str {
@@ -874,7 +928,9 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let title = json_str(project, "title")
         let description = json_str(project, "description")
         let image = json_str(project, "image")
-        std.text.push(mut projects_html, render_project_row(slug, title, description, image))
+        let image_light = json_str(project, "imageLight")
+        let image_dark = json_str(project, "imageDark")
+        std.text.push(mut projects_html, render_project_row(slug, title, description, image, image_light, image_dark, false))
         p += 1
     }
 
@@ -950,7 +1006,9 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let title = json_str(project, "title")
         let description = json_str(project, "description")
         let image = json_str(project, "image")
-        std.text.push(mut projects_index_html, render_project_row(slug, title, description, image))
+        let image_light = json_str(project, "imageLight")
+        let image_dark = json_str(project, "imageDark")
+        std.text.push(mut projects_index_html, render_project_row(slug, title, description, image, image_light, image_dark, true))
         pi += 1
     }
     let projects_index_page = render_projects_index(projects_index_html)
@@ -972,6 +1030,8 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         let description = json_str(project, "description")
         let keywords = json_str(project, "keywords")
         let image = json_str(project, "image")
+        let image_light = json_str(project, "imageLight")
+        let image_dark = json_str(project, "imageDark")
         let body_md = json_str(project, "body")
         let tags_value = json_arr(project, "tags")
 
@@ -992,7 +1052,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         }
 
         let body_html = md.to_html(body_md)
-        let page_html = render_project_detail(slug, title, tagline, description, keywords, image, tags_html, body_html)
+        let page_html = render_project_detail(slug, title, tagline, description, keywords, image, image_light, image_dark, tags_html, body_html)
         let page_bytes = std.bytes.of_str(page_html)
 
         let file_path = std.text.concat("dist/projects/", std.text.concat(slug, "/index.html"))

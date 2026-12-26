@@ -25,18 +25,12 @@ jobs:
       - run: npm ci
       - name: Install clang and lld
         run: |
-          # Assert clang is available (required by Blood compiler)
-          if ! command -v clang &> /dev/null || ! command -v ld.lld &> /dev/null || ! command -v wasm-ld &> /dev/null; then
-            echo "Installing clang and lld..."
-            sudo apt-get update
-            sudo apt-get install -y clang lld
-          fi
-
-          # Verify clang version (Blood requires Clang 16+)
-          clang --version
-          clang --version | grep -E '(^|[[:space:]])clang version (1[6-9]|[2-9][0-9]|[1-9][0-9]{2,})\.' >/dev/null
-          ld.lld --version
-          wasm-ld --version
+          # Blood's WebAssembly output needs a newer Clang than Ubuntu's default 18.
+          sudo apt-get update
+          sudo apt-get install -y clang-20 lld-20
+          clang-20 --version
+          ld.lld-20 --version
+          wasm-ld-20 --version
 
       - name: Download and verify Blood toolchain
         run: |
@@ -60,6 +54,8 @@ jobs:
         env:
           BLOOD_BIN: ${{ runner.temp }}/blood/blood
           BLOOD_SRC: ${{ runner.temp }}/blood-src
+          BLOOD_CC: /usr/bin/clang-20
+          BLOOD_WASM_LD: /usr/bin/wasm-ld-20
         run: |
           npm run test:blood
           node --test tests/fafnir-thumbnail.test.mjs

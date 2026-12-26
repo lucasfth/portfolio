@@ -129,5 +129,11 @@ if (bloodMarkerEnabled) {
     assert.ok(apertureHtml.includes(row.html), `/aperture is missing native tile ${row.id}`);
   }
 
+  const galleryHtml = slugs("aperture").map((slug) => packagedHtml(`/aperture/${slug}`)).join("");
+  assert.ok(native.images.length > 0, "Native gallery photos must be staged");
+  for (const row of native.images) {
+    assert.ok(galleryHtml.includes(row.html), `Gallery pages are missing native photo ${row.id}`);
+  }
+
   console.log("Blood marker, Projects links, Blog rows, encoded hrefs and Reveal delays verified in packaged HTML/RSC");
 }

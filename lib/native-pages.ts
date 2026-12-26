@@ -9,6 +9,7 @@ type NativePages = {
   projects: NativeRow[];
   photos: NativeRow[];
   galleries: NativeRow[];
+  images: NativeRow[];
 };
 export type NativeListKind = Exclude<keyof NativePages, "bodies">;
 

@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import PageHero from "@/components/PageHero";
+import PageSection from "@/components/PageSection";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { getRadarEdition, radarEditionStale, type RadarEdition } from "@/lib/radar/publication";
 
@@ -82,7 +83,7 @@ export default async function Radar() {
   return (
     <>
       <PageHero eyebrow="Daily" title="Radar" description={DESCRIPTION} />
-      <section className="mx-auto w-full max-w-4xl px-6 pb-24">
+      <PageSection wide className="pb-24">
         <p className="mb-10 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
           {updated
             ? `Updated ${updated} Copenhagen time. ${items.length} picks from ${data?.count_scanned ?? 0} items scanned.`
@@ -125,7 +126,7 @@ export default async function Radar() {
             </ul>
           </div>
         ))}
-      </section>
+      </PageSection>
     </>
   );
 }

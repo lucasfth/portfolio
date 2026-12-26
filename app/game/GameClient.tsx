@@ -59,10 +59,16 @@ export default function GameClient({
   initialChallenge,
   initialNow,
   useBotId,
+  intro,
+  agentNote,
+  rules,
 }: {
   initialChallenge: DailyChallenge;
   initialNow: string;
   useBotId: boolean;
+  intro: React.ReactNode;
+  agentNote: React.ReactNode;
+  rules: React.ReactNode;
 }) {
   const [verificationDisabled, setVerificationDisabled] = useState(false);
   const verificationConfigured = !verificationDisabled && (useBotId || Boolean(turnstileSiteKey));
@@ -360,16 +366,8 @@ export default function GameClient({
           A solo sentence game · no account required
         </p>
         <h1 className="mt-4 text-5xl leading-none sm:text-7xl">Damage Control</h1>
-        <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
-          Write one incident report. Each cleared rule reveals another, and every
-          earlier rule stays live. The UTC clock changes the challenge every five
-          minutes, and the anchor word changes every day.
-        </p>
-        <p className="mt-3 max-w-2xl text-xs leading-6 text-muted-foreground">
-          Agents can play too. Read <a className="underline underline-offset-4" href="/game.md">the agent guide</a> for
-          the JSON API. Leaderboard entries require the browser bot check. Paid entries are closed. You can
-          <a className="underline underline-offset-4" href="/bitcoin">donate</a> separately.
-        </p>
+        <div className="entry-description mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">{intro}</div>
+        <div className="entry-description mt-3 max-w-2xl text-xs leading-6 text-muted-foreground">{agentNote}</div>
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
@@ -690,10 +688,7 @@ export default function GameClient({
               </table>
             </div>
           )}
-          <p className="mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
-            One best score per nickname each UTC day. Higher rule count ranks first;
-            time breaks ties.
-          </p>
+          <div className="entry-description mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">{rules}</div>
         </aside>
       </div>
     </div>

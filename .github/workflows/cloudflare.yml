@@ -112,7 +112,7 @@ jobs:
           jq -e '.html | contains("data-renderer=\"blood\"")' blood-dist/projects/projects-fragment.json >/dev/null
           jq -e 'type == "array" and length > 0 and all(.[]; (keys_unsorted == ["slug", "html"]) and (.html | startswith("<a data-renderer=\"blood\" ")) and (.html | endswith("</a>")))' blood-dist/blog/blog-rows.json >/dev/null
           test -s blood-dist/native-pages.json || { echo "ERROR: native-pages.json missing or empty"; exit 1; }
-          jq -e '[.bodies, .posts, .projects, .photos, .galleries] | all(type == "array" and length > 0)' blood-dist/native-pages.json >/dev/null
+          jq -e '[.bodies, .posts, .projects, .photos, .galleries, .images] | all(type == "array" and length > 0)' blood-dist/native-pages.json >/dev/null
           cp blood-dist/native-pages.json lib/generated/native-pages.json
           cp blood-dist/projects/projects-fragment.json lib/generated/projects-fragment.json
           cp blood-dist/blog/blog-rows.json lib/generated/blog-rows.json

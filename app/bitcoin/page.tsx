@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Markdown from "@/components/Markdown";
 import PageHero from "@/components/PageHero";
+import PageSection from "@/components/PageSection";
 import { bitcoinCopy } from "@/lib/page-copy";
 import BitcoinDonation from "./BitcoinDonation";
 import "./BitcoinDonation.css";
@@ -30,9 +31,9 @@ export default function BitcoinPage() {
         </div>
         <BitcoinDonation />
       </section>
-      <section className="mx-auto w-full max-w-3xl px-6 pb-16" aria-label="How donations work">
+      <PageSection className="pb-16" aria-label="How donations work">
         <Markdown>{bitcoinCopy}</Markdown>
-      </section>
+      </PageSection>
     </div>
   );
 }

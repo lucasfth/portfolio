@@ -51,3 +51,16 @@ test("native lists cover the homepage and Aperture", () => {
   assert.deepEqual(native.photos.map((r) => r.id), records.homePhotos.map((r) => r.id));
   assert.deepEqual(native.galleries.map((r) => r.id), records.galleries.map((r) => r.id));
 });
+
+test("native gallery photos keep source order, labels and alt text", () => {
+  const images = records.galleries.flatMap((g) => records.galleryImages[g.id]);
+  assert.deepEqual(native.images.map((r) => r.id).sort(), images.map((i) => i.src).sort());
+  for (const { id, html } of native.images) {
+    const { document } = parseHTML(`<html><body>${html}</body></html>`);
+    const buttons = document.querySelectorAll("button.gallery-item");
+    const expected = parseHTML(`<p>${images.find((i) => i.src === id).alt}</p>`).document.querySelector("p").textContent;
+    assert.equal(buttons.length, 1, id);
+    assert.equal(buttons[0].getAttribute("aria-label"), `Enlarge image ${expected}`);
+    assert.equal(document.querySelector("img").getAttribute("alt"), expected);
+  }
+});

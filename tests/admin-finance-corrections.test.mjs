@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {createRequire, Module} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {parseHTML} from 'linkedom';
 import swc from 'next/dist/build/swc/index.js';
+import { resolveSharedAdminModule } from './helpers/shared-admin-modules.mjs';
+
+// The real shared shadcn components must resolve here too: AdminDashboard now
+// imports StatsCard, ListRow, Button and Card. Assertions are unchanged.
 
 // Shipping JSX/callbacks with deterministic state; no external I/O or financial data.
 function workspace() {
@@ -81,7 +85,7 @@ test('FE1-002: scenario, complete-flow and matched-return charts retain accessib
 test('FE1-003: real overview Saxo click opens mode-correct provenance details',()=>{
   const file=fileURLToPath(new URL('../components/AdminDashboard.tsx',import.meta.url));
   const req=createRequire(file), mod=new Module(file); mod.filename=file;
-  mod.require=id=>id==='@/lib/admin/finance.mjs'?req('../lib/admin/finance.mjs'):id==='@/lib/admin/detail-content.mjs'?req('../lib/admin/detail-content.mjs'):id.startsWith('@/')?{}:req(id);
+  mod.require=id=>id==='@/lib/admin/finance.mjs'?req('../lib/admin/finance.mjs'):id==='@/lib/admin/detail-content.mjs'?req('../lib/admin/detail-content.mjs'):resolveSharedAdminModule(req)(id)??(id.startsWith('@/')?{}:req(id));
   mod._compile(swc.transformSync(readFileSync(file,'utf8'),{filename:file,jsc:{parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}}).code+'\nexports.__FinancePanel=FinancePanel;',file);
   for(const mode of ['live_openapi','manual_statement',undefined]) {
     let detail,opener;const buttonNode={};

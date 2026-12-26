@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { createRequire, Module } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import swc from 'next/dist/build/swc/index.js';
+import { resolveSharedAdminModule } from './helpers/shared-admin-modules.mjs';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const at = '2026-10-29T10:00:00.000Z';
@@ -21,6 +22,9 @@ function snapshot(label = 'Retained session', time = at) {
   ] };
 }
 
+// AdminDashboard now renders the shared shadcn components, so these ids must
+// reach the real files instead of falling through to nativeRequire. The
+// assertions are unchanged; only module resolution is extended.
 // Execute compiled shipping components with deterministic hook/effect lifetimes.
 // Only React hooks and external I/O are substituted; JSX, validation and FleetView are real.
 function component(name, overrides = {}) {
@@ -51,7 +55,7 @@ function component(name, overrides = {}) {
       child._compile(swc.transformSync(readFileSync(file, 'utf8'), { filename:file, jsc:{parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'} }).code, file);
       return child.exports;
     }
-    return name === 'react' ? react : Object.hasOwn(overrides, name) ? overrides[name] : nativeRequire(name);
+    return name === 'react' ? react : Object.hasOwn(overrides, name) ? overrides[name] : resolveSharedAdminModule(nativeRequire, react)(name) ?? nativeRequire(name);
   };
   mod._compile(code, filename);
   return {
@@ -78,6 +82,7 @@ function find(element, predicate) {
   if (!element || typeof element !== 'object') return null;
   if (predicate(element)) return element;
   for (const child of [element.props?.children].flat(Infinity)) { const found = find(child, predicate); if (found) return found; }
+  if (element.props) { for (const value of Object.values(element.props)) { if (value && typeof value === 'object' && value.type && value.props) { const found = find(value, predicate); if (found) return found; } } }
   return null;
 }
 function dashboard(io = {}) {

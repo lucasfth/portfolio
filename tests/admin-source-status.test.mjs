@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {createRequire,Module} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {renderToStaticMarkup} from 'react-dom/server';
 import swc from 'next/dist/build/swc/index.js';
+import { resolveSharedAdminModule } from './helpers/shared-admin-modules.mjs';
 
+
+// The real shared shadcn components must resolve here too: AdminDashboard now
+// imports StatsCard, ListRow, Button and Card. Assertions are unchanged.
 function financePanel() {
   const file=fileURLToPath(new URL('../components/AdminDashboard.tsx',import.meta.url));
   const req=createRequire(file),mod=new Module(file);mod.filename=file;
-  mod.require=id=>id.startsWith('@/lib/admin/')&&id.endsWith('.mjs')?req(`../lib/admin/${id.split('/').at(-1)}`):id.startsWith('@/')?{}:req(id);
+  mod.require=id=>id.startsWith('@/lib/admin/')&&id.endsWith('.mjs')?req(`../lib/admin/${id.split('/').at(-1)}`):resolveSharedAdminModule(req)(id)??(id.startsWith('@/')?{}:req(id));
   mod._compile(swc.transformSync(readFileSync(file,'utf8'),{filename:file,jsc:{parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}}).code+'\nexports.panel=FinancePanel;',file);
   return mod.exports.panel;
 }

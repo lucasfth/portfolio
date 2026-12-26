@@ -28,7 +28,7 @@ import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weathe
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
 import { radarEditionStale } from "@/lib/radar/publication";
-import { overnightReports, todaysCalendar, calendarFetchTime, calendarText, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
+import { overnightReports, overnightReportText, todaysCalendar, calendarFetchTime, calendarText, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
 import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence, packagesDropText, packagesMetaText } from "@/lib/admin/packages.mjs";
 
 type SessionShape = {
@@ -911,21 +911,26 @@ export default function AdminDashboard() {
                       <span>{label}</span>
                       <span className="tabular-nums text-muted-foreground/50">{rows.length}</span>
                     </p>
-                    {rows.map((r) => (
-                      <details key={r.id} className="border-b border-border py-3 last:border-b-0">
-                        <summary className="cursor-pointer text-sm font-medium"><span>{r.title}</span>{r.summary ? <span className="mt-1 block text-sm font-normal text-muted-foreground">{r.summary}</span> : null}</summary>
-                        <p className="mt-2 font-mono text-xs text-muted-foreground">Reported {new Date(r.created_at).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen" })} · Copenhagen time</p>
-                        {Array.isArray(r.details.lines) && r.details.lines.length > 0 ? (
-                          <ul className="mt-2 space-y-1">
-                            {r.details.lines.slice(0, 12).map((line, idx) => (
-                              <li key={idx} className={`${MONO} text-xs leading-relaxed text-muted-foreground/90`}>
-                                {line}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </details>
-                    ))}
+                    {rows.map((r) => {
+                      // One shape per row, so a malformed title, summary, line or
+                      // created_at can never crash React or print "Invalid Date".
+                      const text = overnightReportText(r);
+                      return (
+                        <details key={r.id} className="border-b border-border py-3 last:border-b-0">
+                          <summary className="cursor-pointer text-sm font-medium"><span>{text.title}</span>{text.summary ? <span className="mt-1 block text-sm font-normal text-muted-foreground">{text.summary}</span> : null}</summary>
+                          <p className="mt-2 font-mono text-xs text-muted-foreground">{text.reportedAt ? `Reported ${new Date(text.reportedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen" })} · Copenhagen time` : "Report time unavailable"}</p>
+                          {text.lines.length > 0 ? (
+                            <ul className="mt-2 space-y-1">
+                              {text.lines.map((line, idx) => (
+                                <li key={idx} className={`${MONO} text-xs leading-relaxed text-muted-foreground/90`}>
+                                  {line}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </details>
+                      );
+                    })}
                   </div>
                 );
               })}

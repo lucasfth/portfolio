@@ -100,6 +100,13 @@ test("mocked adminUser verifies bearer tokens, normalizes the admin email, and f
   const oldUrl = process.env.SUPABASE_URL;
   const oldKey = process.env.SUPABASE_SECRET_KEY;
   try {
+    // Supply the real lib/runtime-env to the compile; the alias would not
+    // resolve outside the repository's tsconfig paths.
+    const runtimeEnv = readFileSync(join(repo, "lib/runtime-env.ts"), "utf8");
+    const beforeRuntimeEnv = source;
+    source = source.replace('import { runtimeEnv } from "@/lib/runtime-env";', 'import { runtimeEnv } from "./runtime-env.js";');
+    assert.notEqual(source, beforeRuntimeEnv, "runtime-env replacement must apply");
+    writeFileSync(join(temp, "runtime-env.ts"), runtimeEnv);
     const sourcePath = join(temp, "server.mts");
     writeFileSync(sourcePath, source);
     const output = join(temp, "out");

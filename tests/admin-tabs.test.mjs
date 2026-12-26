@@ -28,6 +28,7 @@ test("hash maps every documented anchor to exactly one tab; unknown and empty fa
     "#admin-finance": "money", "#admin-market": "money",
     "#admin-github": "work", "#admin-fleet": "work",
     "#admin-radar": "radar",
+    "#admin-packages": "today", "#admin-calendar": "today",
     "#admin-overnight": "today", "#admin-env": "today",
     "#admin-cron": "system",
   };
@@ -37,7 +38,7 @@ test("hash maps every documented anchor to exactly one tab; unknown and empty fa
   assert.equal(tabForHash("admin-finance"), "today");
   // Every Board href is owned by exactly one tab.
   const hrefs = [...dashboard.matchAll(/href: "#([\w-]+)"/g)].map(m => "#" + m[1]);
-  assert.ok(hrefs.length >= 7);
+  assert.ok(hrefs.length >= 9);
   for (const href of hrefs) assert.ok(Object.hasOwn(expected, href), `unowned Board href ${href}`);
 });
 
@@ -71,7 +72,7 @@ test("AdminTabs renders one aria-current and a visible fault marker", () => {
 
 test("each panel appears exactly once in AdminDashboard.tsx", () => {
   const markers = [
-    /eyebrow="GitHub"/g, /eyebrow="Overnight"/g, /eyebrow="Radar"/g, /eyebrow="Market"/g, /eyebrow="Env"/g,
+    /eyebrow="GitHub"/g, /eyebrow="Packages"/g, /eyebrow="Calendar"/g, /eyebrow="Overnight"/g, /eyebrow="Radar"/g, /eyebrow="Market"/g, /eyebrow="Env"/g,
     /<AdminFleetPanel /g, /<CronSidebar /g, /<AdminFinanceWorkspace /g,
   ];
   for (const re of markers) assert.equal((dashboard.match(re) ?? []).length, 1, String(re));

@@ -40,7 +40,7 @@ smoke() {
     curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
       grep -Fq 'class="md-body" data-renderer="blood"' "$tmp/page.html" || return 1
   done
-  for page in "" aperture; do
+  for page in "" aperture radar; do
     curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
       grep -Fq 'data-renderer="blood"' "$tmp/page.html" || return 1
   done

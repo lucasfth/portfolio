@@ -124,7 +124,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <Header />
-        <main id="main-content" tabIndex={-1}>
+        <main id="main-content" aria-label="Page content" tabIndex={-1}>
           {children}
           <TitleReveals />
         </main>

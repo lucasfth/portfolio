@@ -1,0 +1,129 @@
+/// Renders the live Radar edition inside the Worker, compiled to WebAssembly.
+namespace radar;
+
+@derive(std.Json)
+pub struct Item { title: str, url: str, summary: str, source: str, host: str, tag: str }
+
+@derive(std.Json)
+pub struct Edition { status: str, notice: str, items: Vec<Item> }
+
+/// Tag and heading, in display order. The last group also takes unknown tags.
+const GROUPS: [(str, str); 10] = [
+    ("local-llm", "Local LLM"),
+    ("agents", "Agents"),
+    ("models", "Models"),
+    ("devtools", "Dev tools"),
+    ("security", "Security"),
+    ("selfhosting", "Self-hosting"),
+    ("danish-tech", "Danish tech"),
+    ("web", "Web"),
+    ("research", "Research"),
+    ("other", "Other"),
+]
+
+fn group_of(tag: str) -> u64 {
+    for i: u64 in 0..9 {
+        let (name, _) = GROUPS[i]
+        if name == tag { return i }
+    }
+    9
+}
+
+fn entity(b: u8) -> str {
+    match b {
+        38u8 => "&amp;",
+        60u8 => "&lt;",
+        62u8 => "&gt;",
+        34u8 => "&quot;",
+        39u8 => "&#39;",
+        _ => "",
+    }
+}
+
+/// Escapes text for HTML content and attributes. Copies whole runs, so UTF-8 stays intact.
+fn escape_html(s: str) -> str {
+    let out = std.text.with_capacity(s.len + 64)
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < s.len {
+        let escaped = entity(s.byte(i))
+        if escaped.len > 0 {
+            std.text.push(mut out, s[start..i])
+            std.text.push(mut out, escaped)
+            start = i + 1
+        }
+        i += 1
+    }
+    std.text.push(mut out, s[start..s.len])
+    out
+}
+
+fn render_item(item: Item) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "<li class=\"border-b border-border\">")
+    std.text.push(mut out, "<a href=\"")
+    std.text.push(mut out, escape_html(item.url))
+    std.text.push(mut out, "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"group flex items-start justify-between gap-6 py-5 transition-colors duration-300 hover:bg-foreground/[0.03]\">")
+    std.text.push(mut out, "<div class=\"min-w-0 wrap-anywhere\">")
+    std.text.push(mut out, "<h3 class=\"text-lg font-medium tracking-tight\">")
+    std.text.push(mut out, escape_html(item.title))
+    std.text.push(mut out, "</h3>")
+    std.text.push(mut out, "<p class=\"mt-1 max-w-2xl text-sm text-muted-foreground\">")
+    std.text.push(mut out, escape_html(item.summary))
+    std.text.push(mut out, "</p>")
+    std.text.push(mut out, "<p class=\"mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground\">")
+    std.text.push(mut out, escape_html(item.source))
+    if item.host.len > 0 {
+        std.text.push(mut out, " / ")
+        std.text.push(mut out, escape_html(item.host))
+    }
+    std.text.push(mut out, "</p>")
+    std.text.push(mut out, "</div>")
+    std.text.push(mut out, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-right mt-1 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5\" aria-hidden=\"true\"><path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/></svg>")
+    std.text.push(mut out, "</a>")
+    std.text.push(mut out, "</li>")
+    out
+}
+
+fn render(edition: Edition) -> str {
+    let out = std.text.with_capacity(65536)
+    std.text.push(mut out, "<p data-renderer=\"blood\" class=\"mb-10 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground\">")
+    std.text.push(mut out, escape_html(edition.status))
+    std.text.push(mut out, "</p>")
+    if edition.notice.len > 0 {
+        std.text.push(mut out, "<p role=\"status\" class=\"mb-8 text-sm text-muted-foreground\">")
+        std.text.push(mut out, escape_html(edition.notice))
+        std.text.push(mut out, "</p>")
+    }
+    for g: u64 in 0..10 {
+        let (_, label) = GROUPS[g]
+        let open = false
+        let i: u64 = 0
+        while i < edition.items.len() {
+            if group_of(edition.items[i].tag) == g {
+                if !open {
+                    std.text.push(mut out, "<div class=\"mb-14\"><h2 class=\"mb-2 text-[11px] font-medium uppercase tracking-[0.28em] text-muted-foreground\">")
+                    std.text.push(mut out, label)
+                    std.text.push(mut out, "</h2><ul>")
+                    open = true
+                }
+                std.text.push(mut out, render_item(edition.items[i]))
+            }
+            i += 1
+        }
+        if open { std.text.push(mut out, "</ul></div>") }
+    }
+    out
+}
+
+/// Writes the HTML that fits in `out` and returns the full length, or 0 for invalid input.
+@export("radar_render")
+pub fn radar_render(input: [u8], mut out: [u8]) -> u64 {
+    let html = try { render(std.json.decode_bytes<Edition>(input)?) } catch { std.json.Bad { .. } => "".clone() }
+    let i: u64 = 0
+    while i < html.len && i < out.len {
+        out[i] = html.byte(i)
+        i += 1
+    }
+    html.len
+}

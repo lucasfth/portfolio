@@ -30,6 +30,10 @@ import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSour
 import { radarEditionStale } from "@/lib/radar/publication";
 import { overnightReports, overnightReportText, todaysCalendar, calendarFetchTime, calendarText, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
 import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence, packagesDropText, packagesMetaText } from "@/lib/admin/packages.mjs";
+import StatsCard from "@/components/admin/StatsCard";
+import ListRow from "@/components/admin/ListRow";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardContent } from "@/components/ui/card";
 
 type SessionShape = {
   access_token: string;
@@ -189,13 +193,17 @@ function Panel({
   eyebrow: string; title?: string; meta?: string | null; state: ModuleState; error?: string | null; children: ReactNode; className?: string; loading?: boolean; ready: boolean; loadingFields?: string[];
 }) {
   const isLoading = loading || state === "loading";
+  // Card cannot render a <section>, so the id-bearing element stays a section and
+  // the Card supplies the shadcn card surface inside it.
   return <section id={`admin-${eyebrow.toLowerCase()}`} className={`admin-panel border border-border bg-card ${className}`}>
-    <div className="admin-panel-header"><div className="min-w-0"><p className={`${MONO} text-[10px] ${TRACK} text-muted-foreground`}>{eyebrow}</p>{title ? <h2 className="mt-1 text-base font-medium tracking-tight">{title}</h2> : null}</div><div className="min-w-0 text-right">{meta ? <p className={`${MONO} text-[10px] text-muted-foreground`}>{meta}</p> : null}<span className="mt-1 inline-flex items-center gap-1.5"><Dot state={state} /><span className={`${MONO} text-[10px] text-foreground`}>{stateWord(state)}</span></span></div></div>
-    <div className="admin-panel-body">
+    <Card className="rounded-none border-0 bg-transparent py-0 shadow-none">
+    <CardHeader className="admin-panel-header"><div className="min-w-0"><p className={`${MONO} text-[10px] ${TRACK} text-muted-foreground`}>{eyebrow}</p>{title ? <h2 className="mt-1 text-base font-medium tracking-tight">{title}</h2> : null}</div><div className="min-w-0 text-right">{meta ? <p className={`${MONO} text-[10px] text-muted-foreground`}>{meta}</p> : null}<span className="mt-1 inline-flex items-center gap-1.5"><Dot state={state} /><span className={`${MONO} text-[10px] text-foreground`}>{stateWord(state)}</span></span></div></CardHeader>
+    <CardContent className="admin-panel-body">
       {!ready && state === "loading" ? <div role="status" aria-label={`Loading ${eyebrow} data`} className="space-y-3 text-sm text-muted-foreground"><span className="sr-only">Loading {eyebrow} data</span>{loadingFields.map(text => <AdminField key={text} text={text} loading />)}</div>
         : !ready && state === "error" ? <p role="status" className="text-sm text-foreground">Unavailable: {error ?? "source error"}</p>
         : <>{error && ready ? <p role="status" className="mb-4 border-l-2 border-amber-400 pl-3 text-sm text-foreground">Refresh unavailable ({error}); showing last available data.</p> : null}{isLoading && ready ? <p role="status" className="mb-4 text-xs text-muted-foreground">Updating; showing last available data.</p> : null}{children}</>}
-    </div>
+    </CardContent>
+    </Card>
   </section>;
 }
 
@@ -211,19 +219,17 @@ function Board({ cells }: { cells: BoardCell[] }) {
   return (
     <nav aria-label="Dashboard sections"><div className="admin-overview" role="group" aria-label="Source overview">
       {cells.map((c) => (
-        <a key={c.code} href={c.href} className="min-w-0 bg-card px-3 py-3 hover:bg-muted/30">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <span className={`${MONO} text-[10px] ${TRACK} text-muted-foreground/70`}>{c.code}</span>
-            <span className="flex items-center gap-1.5">
-              <Dot state={c.state} />
-              <span className={`${MONO} text-[10px] ${TRACK} text-foreground`}>
-                {stateWord(c.state)}
-              </span>
-            </span>
-          </div>
-          <div className="admin-board-value mt-2 text-sm leading-5 tabular-nums text-foreground"><AdminField text={c.value} loading={c.state === "loading"} /></div>
-          <p className={`admin-board-sub ${MONO} mt-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/60`}>{c.sub}</p>
-        </a>
+        <StatsCard
+          key={c.code}
+          code={c.code}
+          state={c.state}
+          stateLabel={stateWord(c.state)}
+          value={<AdminField text={c.value} loading={c.state === "loading"} />}
+          sub={c.sub}
+          href={c.href}
+          headerClassName="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
+          valueClassName="admin-board-value mt-2 text-sm leading-5"
+        />
       ))}
     </div></nav>
   );
@@ -803,21 +809,24 @@ export default function AdminDashboard() {
         </div>
         <div className="flex flex-col items-start gap-3 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/stats" className="admin-toolbar-button">Analytics <ArrowUpRight size={14} /></a>
-            <button
-              onClick={refresh}
-              disabled={refreshing}
-              data-primary
-              className="admin-toolbar-button"
-            >
-              <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> Refresh
-            </button>
-            <button
-              onClick={signOut}
-              className="admin-toolbar-button"
-            >
-              <LogOut size={14} /> Sign out
-            </button>
+            <Button asChild variant="outline">
+              <a href="/stats" className="admin-toolbar-button">Analytics <ArrowUpRight size={14} /></a>
+            </Button>
+            <Button asChild variant="outline">
+              <button
+                onClick={refresh}
+                disabled={refreshing}
+                data-primary
+                className="admin-toolbar-button"
+              >
+                <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} /> Refresh
+              </button>
+            </Button>
+            <Button asChild variant="outline">
+              <button onClick={signOut} className="admin-toolbar-button">
+                <LogOut size={14} /> Sign out
+              </button>
+            </Button>
           </div>
           <p className={`${MONO} text-xs tabular-nums text-muted-foreground`}>
             {clock}
@@ -830,7 +839,7 @@ export default function AdminDashboard() {
       <AdminTabs active={activeTab} lines={tabLines} faults={tabFaultsMap} />
       <div className="admin-content">
       <div hidden={activeTab !== "money"}>
-      <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts…" : "Sync accounts"}</button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
+      <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><Button asChild variant="outline"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts\u2026" : "Sync accounts"}</button></Button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
       </div>
       <div hidden={activeTab !== "today"}>
       <details open className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
@@ -976,31 +985,13 @@ export default function AdminDashboard() {
           <ul>
             {(radar && radar.status === "ok" ? radar.items : []).map((item, i) => (
               <li key={item.url} className="border-b border-border last:border-b-0">
-                <a
+                <ListRow
+                  index={i + 1}
+                  title={<AdminField text={item.title} />}
+                  source={item.source}
+                  tag={item.tag}
                   href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-baseline gap-4 py-3.5 transition-colors duration-300 hover:bg-foreground/[0.03]"
-                >
-                  <span className={`${MONO} w-6 shrink-0 text-[11px] tabular-nums text-muted-foreground/50`}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium"><AdminField text={item.title} /></div>
-                    <p className={`${MONO} mt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground`}>
-                      {item.source}
-                    </p>
-                  </div>
-                  <span
-                    className={`${MONO} hidden shrink-0 border border-border px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80 sm:inline-block`}
-                  >
-                    {item.tag}
-                  </span>
-                  <ArrowUpRight
-                    size={15}
-                    className="shrink-0 self-center text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  />
-                </a>
+                />
               </li>
             ))}
           </ul>

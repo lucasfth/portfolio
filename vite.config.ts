@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vinext from "vinext";
@@ -67,6 +68,16 @@ export default defineConfig({
           return 'import { env } from "cloudflare:workers";\n' + replaceRequired(code, 'return process.env[name];', 'const value = env[name]; return typeof value === "string" ? value : undefined;', id);
         }
 
+      },
+    },
+    {
+      name: "portfolio-radar-wasm",
+      transform(code, id) {
+        if (!id.endsWith("/lib/radar/native.ts")) return;
+        // CI stages the module; without it Radar keeps the React fallback.
+        if (!existsSync(fileURLToPath(new URL("./lib/generated/radar.wasm", import.meta.url)))) return;
+        return `import bloodRadar from "@/lib/generated/radar.wasm?module";\n` +
+          replaceRequired(code, /const radarModule[^=]*= null;/, "const radarModule = bloodRadar;", id);
       },
     },
     {

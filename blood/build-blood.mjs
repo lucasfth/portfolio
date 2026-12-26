@@ -98,6 +98,20 @@ function main() {
     const distDir = join(repoRoot, "blood", "dist");
     mkdirSync(distDir, { recursive: true });
 
+    // Radar changes daily, so its renderer ships as WebAssembly and runs in the Worker.
+    const radarDir = join(workdir, "apps", "radar");
+    mkdirSync(radarDir, { recursive: true });
+    cpSync(join(__dirname, "radar.blood"), join(radarDir, "radar.blood"));
+    writeFileSync(
+      join(radarDir, "package.blood"),
+      `Package {\n    name: "radar"\n    src: "."\n    entry: "radar.radar_render"\n    deps: []\n    caps: []\n    ffi: Ffi { symbols: ["radar_render"] }\n}\n`,
+      "utf8"
+    );
+    execFileSync(bloodBin, [
+      "build", "radar.radar_render", "--emit", "cdylib", "--target", "wasm32-unknown-unknown",
+      "--opt", "z", "-o", join(distDir, "radar.wasm"),
+    ], { cwd: workdir, stdio: "inherit" });
+
     // The Blood program writes to "dist/" relative to the app dir.
     const workspaceDist = join(appDir, "dist");
     if (existsSync(workspaceDist)) {

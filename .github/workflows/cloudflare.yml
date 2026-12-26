@@ -26,7 +26,7 @@ jobs:
       - name: Install clang and lld
         run: |
           # Assert clang is available (required by Blood compiler)
-          if ! command -v clang &> /dev/null || ! command -v ld.lld &> /dev/null; then
+          if ! command -v clang &> /dev/null || ! command -v ld.lld &> /dev/null || ! command -v wasm-ld &> /dev/null; then
             echo "Installing clang and lld..."
             sudo apt-get update
             sudo apt-get install -y clang lld
@@ -36,6 +36,7 @@ jobs:
           clang --version
           clang --version | grep -E '(^|[[:space:]])clang version (1[6-9]|[2-9][0-9]|[1-9][0-9]{2,})\.' >/dev/null
           ld.lld --version
+          wasm-ld --version
 
       - name: Download and verify Blood toolchain
         run: |
@@ -64,6 +65,7 @@ jobs:
           node --test tests/fafnir-thumbnail.test.mjs
           node --test tests/blog-rows.test.mjs tests/blog-rows-artifact.test.mjs
           node --test tests/native-pages.test.mjs
+          node --test tests/radar-layout.test.mjs
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: blood-fragment
@@ -71,6 +73,7 @@ jobs:
             blood/dist/projects/projects-fragment.json
             blood/dist/blog/blog-rows.json
             blood/dist/native-pages.json
+            blood/dist/radar.wasm
           retention-days: 1
           if-no-files-found: error
 
@@ -113,6 +116,8 @@ jobs:
           jq -e 'type == "array" and length > 0 and all(.[]; (keys_unsorted == ["slug", "html"]) and (.html | startswith("<a data-renderer=\"blood\" ")) and (.html | endswith("</a>")))' blood-dist/blog/blog-rows.json >/dev/null
           test -s blood-dist/native-pages.json || { echo "ERROR: native-pages.json missing or empty"; exit 1; }
           jq -e '[.bodies, .posts, .projects, .photos, .galleries, .images] | all(type == "array" and length > 0)' blood-dist/native-pages.json >/dev/null
+          test -s blood-dist/radar.wasm || { echo "ERROR: radar.wasm missing or empty"; exit 1; }
+          cp blood-dist/radar.wasm lib/generated/radar.wasm
           cp blood-dist/native-pages.json lib/generated/native-pages.json
           cp blood-dist/projects/projects-fragment.json lib/generated/projects-fragment.json
           cp blood-dist/blog/blog-rows.json lib/generated/blog-rows.json

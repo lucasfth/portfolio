@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import PageHero from "@/components/PageHero";
 import PageSection from "@/components/PageSection";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
+import { renderRadar } from "@/lib/radar/native";
 import { getRadarEdition, radarEditionStale, type RadarEdition } from "@/lib/radar/publication";
 
 type RadarItem = RadarEdition["items"][number];
@@ -79,19 +80,38 @@ export default async function Radar() {
     : null;
 
   const stale = data ? radarEditionStale(data.generated) : false;
+  const status = updated
+    ? `Updated ${updated} Copenhagen time. ${items.length} picks from ${data?.count_scanned ?? 0} items scanned.`
+    : "The radar is temporarily unavailable.";
+  const notice = stale
+    ? "This edition is older than expected. Showing the last available picks while updates recover."
+    : "";
+  const native = renderRadar({
+    status,
+    notice,
+    items: items.map(({ title, url, summary, source, tag }) => ({ title, url, summary, source, tag, host: host(url) })),
+  });
+  if (native) {
+    return (
+      <>
+        <PageHero eyebrow="Daily" title="Radar" description={DESCRIPTION} />
+        <PageSection wide className="pb-24">
+          <div dangerouslySetInnerHTML={{ __html: native }} />
+        </PageSection>
+      </>
+    );
+  }
 
   return (
     <>
       <PageHero eyebrow="Daily" title="Radar" description={DESCRIPTION} />
       <PageSection wide className="pb-24">
         <p className="mb-10 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
-          {updated
-            ? `Updated ${updated} Copenhagen time. ${items.length} picks from ${data?.count_scanned ?? 0} items scanned.`
-            : "The radar is temporarily unavailable."}
+          {status}
         </p>
-        {stale && (
+        {notice && (
           <p role="status" className="mb-8 text-sm text-muted-foreground">
-            This edition is older than expected. Showing the last available picks while updates recover.
+            {notice}
           </p>
         )}
         {order.map((tag) => (

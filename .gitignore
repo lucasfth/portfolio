@@ -34,3 +34,6 @@ yarn-error.log*
 /dist/
 .vinext/
 .cloudflare/
+
+# Blood WebAssembly staged by CI
+/lib/generated/radar.wasm

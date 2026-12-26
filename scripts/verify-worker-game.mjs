@@ -10,7 +10,7 @@ const root = resolve(".cloudflare/output/v1/workers/default");
 const config = JSON.parse(readFileSync(`${root}/worker.config.json`, "utf8"));
 const main = config.manifest.mainModule;
 const files = readdirSync(`${root}/bundle`, { recursive: true }).filter(
-  (path) => path !== main && !path.startsWith("ssr/") && /\.(js|wasm)$/.test(path),
+  (path) => path !== main && /\.(js|wasm)$/.test(path),
 );
 const modules = [main, ...files].map((path) => ({
   path,
@@ -28,6 +28,7 @@ let runUsed = false;
 let healthy = true;
 let scores = [];
 let leaderboardReads = 0;
+let radarReads = 0;
 const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
   name: "portfolio",
   modules,
@@ -51,6 +52,12 @@ const worker = new Miniflare(convertV4MiniflareOptions({ workers: [{
       assert.equal(request.method, "POST");
       verificationCalls++;
       return Response.json({ success: true, hostname: challengeHostname, action: "game_score" });
+    }
+    if (url.pathname === "/rest/v1/rpc/get_radar_edition") {
+      radarReads++;
+      return Response.json({ generated: new Date().toISOString(), count_scanned: 9, items: [
+        { title: "Blødt <radar>", url: "https://www.example.com/a?b=1&c=2", source: "Fixture", summary: "R&D", tag: "web", score: 5, kind: "news", ts: 1 },
+      ] });
     }
     if (url.origin === "https://leaderboard.test") {
       if (url.pathname === "/rest/v1/game_used_runs") {
@@ -100,6 +107,16 @@ try {
   assert.equal(Buffer.from(await og.arrayBuffer()).subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   assert.deepEqual(ogReads, ogAssets);
   console.log("Packaged Worker: OG PNG rendered using packaged font and mark assets.");
+  const radar = await worker.dispatchFetch("https://www.lucashanson.dk/radar", { headers: { accept: "text/html" } });
+  const radarHtml = await radar.text();
+  assert.equal(radar.status, 200);
+  assert.ok(radarHtml.includes('<p data-renderer="blood"'), "/radar must be rendered by Blood in the Worker");
+  // The Supabase URL is baked in at build time; without it Radar can only show its unavailable state.
+  const live = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  assert.equal(radarReads, live ? 1 : 0, "Radar must read the live edition once per request");
+  if (live) assert.ok(radarHtml.includes('<h3 class="text-lg font-medium tracking-tight">Blødt &lt;radar&gt;</h3>'), "Radar items must be escaped and rendered");
+  if (live) assert.ok(radarHtml.includes('href="https://www.example.com/a?b=1&amp;c=2"'));
+  console.log(`Packaged Worker: Radar rendered by Blood WebAssembly (${live ? "live edition" : "unavailable state"}).`);
   const before = await leaderboard();
   assert.deepEqual(before.scores, []);
   scores = [{ normalized_nickname: "fixture player", display_nickname: "Fixture Player", level: 20, elapsed_ms: 12345, created_at: "2026-11-28T12:00:00Z" }];

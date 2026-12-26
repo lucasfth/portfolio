@@ -28,8 +28,8 @@ import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weathe
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
 import { radarEditionStale } from "@/lib/radar/publication";
-import { overnightReports, todaysCalendar, calendarFetchTime, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
-import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence } from "@/lib/admin/packages.mjs";
+import { overnightReports, todaysCalendar, calendarFetchTime, calendarText, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
+import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence, packagesDropText, packagesMetaText } from "@/lib/admin/packages.mjs";
 
 type SessionShape = {
   access_token: string;
@@ -648,6 +648,10 @@ export default function AdminDashboard() {
   }
   const packages = latestPackages(reports);
   const packagesStalled = packages ? packagesStale(packages.generatedAt) : false;
+  // Entries the newest row's parcels list carried that were not readable
+  // parcels. A non-zero count means the list was not empty, so the board
+  // must not claim there are no parcels.
+  const packagesDropped = packages?.droppedParcels ?? 0;
   // Reports have loaded when reports is a non-null array. No packages row
   // after that is an ordinary empty state, not a fault and not a spinner.
   const reportsLoaded = Array.isArray(reports);
@@ -670,7 +674,9 @@ export default function AdminDashboard() {
   const packagesOnTheWay = packages ? packages.parcels.filter(p => p.status === "in_transit").length : 0;
   const packagesAnnounced = packages ? packages.parcels.filter(p => p.status === "announced").length : 0;
   const packagesCell = packages
-    ? packagesBoardValue({ ready: packagesReady, onTheWay: packagesOnTheWay, announced: packagesAnnounced })
+    ? packages.parcels.length === 0 && packagesDropped > 0
+      ? packagesDropText(packagesDropped)!
+      : packagesBoardValue({ ready: packagesReady, onTheWay: packagesOnTheWay, announced: packagesAnnounced })
     : reportsError ? "overnight reports unavailable"
       : packagesStalled ? "data older than expected"
         : packagesSourceFault ? "source unavailable"
@@ -837,7 +843,10 @@ export default function AdminDashboard() {
           error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : undefined}
           meta={
             packages
-              ? `${packages.parcels.length} ${packages.parcels.length === 1 ? "parcel" : "parcels"} · checked ${new Date(packages.generatedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`
+              ? packagesMetaText(
+                  packages,
+                  new Date(packages.generatedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }),
+                )
               : reportsError ? "--" : `Waiting for the scan (${packagesCadence})`
           }
           loading={refreshing && !packages && !reportsLoaded}
@@ -869,18 +878,11 @@ export default function AdminDashboard() {
           {calendar ? (
             <div className="space-y-3">
               {calendarTitleText(calendar) ? <p className="text-sm font-medium">{calendarTitleText(calendar)}</p> : null}
-              {Array.isArray((calendar.details as { lines?: unknown } | null)?.lines)
-                ? (calendar.details as { lines: string[] }).lines.map((line, i) => (
-                  <p key={`${line}-${i}`} className="block text-sm text-foreground/80">{line}</p>
-                ))
-                : null}
-          {/* The summary repeats the lines only when there are none to
-              repeat, otherwise the panel would say the same thing twice. */}
-          {(() => {
-            const lines = (calendar.details as { lines?: unknown } | null)?.lines;
-            const hasLines = Array.isArray(lines) && lines.length > 0;
-            return calendar.summary && !hasLines ? <p className="block text-sm text-foreground/80">{calendar.summary}</p> : null;
-          })()}
+              {calendarText(calendar).length > 0 ? (
+                calendarText(calendar).map((line, i) => <p key={`${i}-${line}`} className="block text-sm text-foreground/80">{line}</p>)
+              ) : (
+                <p className="text-sm text-muted-foreground">The calendar report has no readable entries.</p>
+              )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">No calendar report for today</p>

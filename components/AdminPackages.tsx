@@ -4,7 +4,7 @@
 // validated by lib/admin/packages.mjs; nothing is fetched and no URL comes
 // from the report data.
 
-import { trackingUrl, parcelLine, deadlineLabel, carrierLine } from "@/lib/admin/packages.mjs";
+import { trackingUrl, parcelLine, deadlineLabel, carrierLine, packagesDropText } from "@/lib/admin/packages.mjs";
 import type { PackageParcel, PackagesReport } from "@/lib/admin/packages.mjs";
 
 const MONO = "font-mono";
@@ -49,6 +49,8 @@ function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) 
 export default function AdminPackages({ report }: { report: PackagesReport | null }) {
   if (!report) return null;
   const unavailable = SOURCES.filter((source) => report.sources[source] !== "ok");
+  const dropped = report.droppedParcels ?? 0;
+  const dropText = packagesDropText(dropped);
   const today = cphToday();
   return (
     <div className="space-y-3">
@@ -57,8 +59,13 @@ export default function AdminPackages({ report }: { report: PackagesReport | nul
           {unavailable.join(", ")} {unavailable.length === 1 ? "source was" : "sources were"} unavailable for this report; the rest is shown.
         </p>
       ) : null}
+      {dropText ? (
+        <p className="text-sm text-muted-foreground">{dropText}.</p>
+      ) : null}
       {report.parcels.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No parcels right now.</p>
+        // An all-dropped list says the drop count instead: the parcels were
+        // there, they just could not be read.
+        dropText ? null : <p className="text-sm text-muted-foreground">No parcels right now.</p>
       ) : (
         <ul className="list-none">
           {report.parcels.map((parcel) => (

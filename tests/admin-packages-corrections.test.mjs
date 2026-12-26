@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { packagesCadence, packagesBoardValue, packagesBoardSub } from "../lib/admin/packages.mjs";
+import { packagesCadence, packagesBoardValue, packagesBoardSub, packagesMetaText } from "../lib/admin/packages.mjs";
 
 test("item 3: packages cadence wording says mail and messages, about every 30 min", () => {
   assert.equal(packagesCadence, "mail and messages, about every 30 min");
@@ -12,7 +12,11 @@ test("item 3: packages cadence wording says mail and messages, about every 30 mi
   // The dashboard references the shared cadence constant.
   assert.match(dashboard, /packagesCadence\}/);
   // "checked <time>", never "collected <time>", which reads as parcels picked up.
-  assert.match(dashboard, /checked \$\{/);
+  // Round 5: the meta line is built by packagesMetaText, so the word appears
+  // in the shared helper and the dashboard calls it.
+  assert.match(dashboard, /packagesMetaText\(/);
+  assert.match(packagesMetaText({ parcels: [{ id: "p" }], droppedParcels: 0 }, "06:30"), / checked /);
+  assert.doesNotMatch(packagesMetaText({ parcels: [{ id: "p" }], droppedParcels: 0 }, "06:30"), /collected/);
   const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('eyebrow="Calendar"'));
   assert.doesNotMatch(packagesPanel, /collected/);
 });

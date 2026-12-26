@@ -11,7 +11,11 @@ export declare function todaysCalendar<T>(
 
 export declare function calendarFetchTime(report: { created_at?: unknown } | null | undefined): string | null;
 
-export declare function calendarCellLabel(report: { details?: { lines?: unknown }; summary?: unknown } | null | undefined): string;
+export type CalendarReportRow = { details?: { lines?: unknown } | null; summary?: unknown } | null | undefined;
+
+export declare function calendarText(report: CalendarReportRow): string[];
+
+export declare function calendarCellLabel(report: CalendarReportRow): string;
 
 export declare function calendarTitleText(report: { title?: unknown } | null | undefined): string | null;
 

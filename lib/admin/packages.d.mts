@@ -14,9 +14,17 @@ export type PackagesReport = {
   generatedAt: string;
   sources: { mail: "ok" | "unavailable"; messages: "ok" | "unavailable"; reminders: "ok" | "unavailable" };
   parcels: PackageParcel[];
+  // How many entries in the newest row's parcels list were not readable
+  // parcels. Non-zero means the list was not empty but partly unreadable,
+  // so "No parcels right now" must not be claimed.
+  droppedParcels: number;
 };
 
 export declare function latestPackages(reports: unknown[] | null | undefined): PackagesReport | null;
+
+export declare function packagesDropText(dropped: number): string | null;
+
+export declare function packagesMetaText(report: PackagesReport, checkedLabel: string): string;
 
 export declare function packagesStale(generatedAt: unknown, now?: number): boolean;
 

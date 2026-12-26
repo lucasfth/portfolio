@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { calendarFetchTime, calendarCellLabel } from "../lib/admin/reports.mjs";
+import { calendarFetchTime, calendarCellLabel, calendarText } from "../lib/admin/reports.mjs";
 
 test("item 1: the calendar fetch time comes from a validated created_at, not details.generatedAt", () => {
   assert.equal(calendarFetchTime({ created_at: "2026-10-28T05:00:00.000Z" }), "2026-10-28T05:00:00.000Z");
@@ -30,9 +30,19 @@ test("item 2: the Calendar board cell counts lines, and never repeats them via t
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
   assert.match(dashboard, /calendarCellLabel\(/);
   assert.doesNotMatch(dashboard, /calendar \? "reported" : "not reported yet"/);
-  // The panel prints the summary only when there are no lines to repeat.
+  // The panel prints the summary only when there are no non-empty string lines to repeat.
+  // Round 5: both checks go through calendarText, the agreed source of printable text.
   const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
-  assert.match(panel, /hasLines = Array\.isArray\(lines\) && lines\.length > 0[\s\S]*?calendar\.summary && !hasLines/);
+  assert.match(panel, /calendarText\(calendar\)\.map\(/);
+  assert.match(panel, /calendarText\(calendar\)\.length > 0/);
+  // Regression: non-string lines (null, number, object) are filtered out;
+  // a non-string or blank summary does not render. The panel must not crash.
+  assert.doesNotMatch(panel, /rawLines/);
+  assert.doesNotMatch(panel, /Array\.isArray\(/);
+  // Verify the filter is applied before the map (lines are filtered, then rendered).
+  assert.match(panel, /calendarText\(calendar\)\.length > 0[\s\S]*?calendarText\(calendar\)\.map\(\(line, i\) => <p/);
+  // The shared calendarText implementation itself does the filtering.
+  assert.deepEqual(calendarText({ details: { lines: [null, 42, { a: 1 }, "", "ok"] } }), ["ok"]);
 });
 
 test("item 6: stale data shows with its warning, and a failed refresh shows the previous rows", () => {

@@ -13,6 +13,18 @@ change percentage and trend icon in stats-card1, and the icon tile, heading and
 per-item "View project" button in list2 — because every value on `/admin` is read
 from a live source.
 
+`components/admin/SidebarNav.tsx`, `components/admin/ChartCard.tsx`,
+`components/admin/DataTable.tsx` and `components/admin/AgendaList.tsx` are adapted
+from the free shadcnblocks.com blocks **sidebar1**, **chart-card1**, **data-table1**
+and **calendar1** respectively. They remain subject to
+<https://www.shadcnblocks.com/license>.
+
+The adaptations drop the upstream demo content — the fabricated navigation links,
+area chart with hard-coded series, TanStack Table column definitions and month grid
+with Sheet-based event form — because every value on `/admin` is read from a live
+source. No new dependencies are added: `lucide-react` and the existing radix-ui
+parts are already installed.
+
 ## Theme token substitutions in `components/ui`
 
 This theme defines no `primary`, `primary-foreground`, `secondary`,

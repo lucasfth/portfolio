@@ -59,12 +59,12 @@ test("the calendar title is safe when it is not a string", () => {
   assert.equal(calendarTitleText(null), null);
 });
 
-test("the Calendar panel maps over calendarText once, with no inline type guards, and shows one muted line when empty", () => {
+test("the Calendar panel renders calendarText once, with no inline type guards, and shows one muted line when empty", () => {
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
   const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
   assert.match(panel, /calendarText\(calendar\)/);
-  // One map over the agreed text; the reviewer's inline guards are gone.
-  assert.match(panel, /calendarText\(calendar\)\.map\(/);
+  // One AgendaList over the agreed text; the reviewer's inline guards are gone.
+  assert.match(panel, /<AgendaList lines=\{calendarText\(calendar\)\} \/>/);
   assert.doesNotMatch(panel, /rawLines/);
   assert.doesNotMatch(panel, /Array\.isArray\(/, "no inline type guards in the panel body");
   assert.match(panel, /The calendar report has no readable entries\./);

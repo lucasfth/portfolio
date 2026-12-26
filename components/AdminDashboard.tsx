@@ -35,6 +35,7 @@ import ListRow from "@/components/admin/ListRow";
 import PanelShell from "@/components/admin/PanelShell";
 import StatusBadge from "@/components/admin/StatusBadge";
 import EmptyState from "@/components/admin/EmptyState";
+import AgendaList from "@/components/admin/AgendaList";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -931,7 +932,7 @@ export default function AdminDashboard() {
             <div className="space-y-3">
               {calendarTitleText(calendar) ? <p className="text-sm font-medium">{calendarTitleText(calendar)}</p> : null}
               {calendarText(calendar).length > 0 ? (
-                calendarText(calendar).map((line, i) => <p key={`${i}-${line}`} className="block text-sm text-foreground/80">{line}</p>)
+                <AgendaList lines={calendarText(calendar)} />
               ) : (
                 <EmptyState>The calendar report has no readable entries.</EmptyState>
               )}

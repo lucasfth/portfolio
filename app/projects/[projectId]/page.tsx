@@ -1,10 +1,11 @@
 import ThemeImage from "@/components/ThemeImage";
 import Link from "next/link";
+import DetailHeader from "@/components/DetailHeader";
+import PageSection from "@/components/PageSection";
 import Markdown from "@/components/Markdown";
 import Reveal from "@/components/Reveal";
 import { getProjects, getProject } from "@/lib/content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
-import { ArrowLeft } from "lucide-react";
 
 export function generateStaticParams() {
   return getProjects().map((project) => ({ projectId: project.slug }));
@@ -75,18 +76,7 @@ export default async function ProjectDetail({
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <header className="relative px-6 pt-32 pb-10 sm:pt-40">
-        <div className="mx-auto w-full max-w-[45rem]">
-          <Link
-            href="/projects"
-            className="group mb-10 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-1" />
-            Projects
-          </Link>
-          <h1 className="font-heading text-4xl leading-[1.05] tracking-tight sm:text-6xl">
-            {project.title}
-          </h1>
+      <DetailHeader backHref="/projects" backLabel="Projects" title={project.title}>
           {project.tagline && (
             <p className="mt-4 max-w-xl text-lg text-muted-foreground">
               {project.tagline}
@@ -104,9 +94,8 @@ export default async function ProjectDetail({
               ))}
             </div>
           )}
-        </div>
         {(project.image || project.imageLight || project.imageDark) && (
-          <div className="mx-auto mt-10 w-full max-w-[45rem]">
+          <div className="mt-10">
             <div data-terminal-media className="relative aspect-[16/9] w-full overflow-hidden rounded-[var(--media-radius)] border border-border">
               <ThemeImage
                 image={project.image} imageLight={project.imageLight} imageDark={project.imageDark}
@@ -119,11 +108,13 @@ export default async function ProjectDetail({
             </div>
           </div>
         )}
-      </header>
+      </DetailHeader>
 
-      <article className="mx-auto w-full max-w-3xl px-6 pb-24">
-        <Markdown>{project.body}</Markdown>
-      </article>
+      <PageSection className="pb-24">
+        <article>
+          <Markdown>{project.body}</Markdown>
+        </article>
+      </PageSection>
     </>
   );
 }

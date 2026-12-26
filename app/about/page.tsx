@@ -1,6 +1,7 @@
 import ThemeImage from "@/components/ThemeImage";
 import Markdown from "@/components/Markdown";
 import PageHero from "@/components/PageHero";
+import PageSection from "@/components/PageSection";
 import ExperienceTimeline from "@/components/ExperienceTimeline";
 import { information } from "@/lib/agent-content";
 import {
@@ -15,14 +16,14 @@ const page = information.about;
 
 function AboutSection({ section }: { section: FrontpageSection }) {
   return (
-    <section className="mx-auto w-full max-w-3xl px-6 py-12">
+    <PageSection className="py-12">
       <h2 className="font-heading text-3xl tracking-tight mb-6">{section.title}</h2>
       {section.entries.length > 0 ? (
         <ExperienceTimeline entries={section.entries} />
       ) : (
         <Markdown>{section.content}</Markdown>
       )}
-    </section>
+    </PageSection>
   );
 }
 
@@ -67,7 +68,7 @@ export default function Page() {
       <PageHero title={page.title} />
 
       {/* Portrait + intro from frontpage */}
-      <section className="mx-auto w-full max-w-3xl px-6 py-12">
+      <PageSection className="py-12">
         {front.profileImage && (
           <div className="mb-8">
             <ThemeImage
@@ -83,12 +84,12 @@ export default function Page() {
           </div>
         )}
         <Markdown>{introText(intro)}</Markdown>
-      </section>
+      </PageSection>
 
       {/* Existing about copy */}
-      <section className="mx-auto w-full max-w-3xl px-6 py-12">
+      <PageSection className="py-12">
         <Markdown>{page.body}</Markdown>
-      </section>
+      </PageSection>
 
       {/* Complete CV moved from homepage */}
       {cvSections.map((s) => (

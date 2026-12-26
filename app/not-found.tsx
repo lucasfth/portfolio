@@ -4,7 +4,7 @@ import Image from "next/image";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 pt-40 pb-24">
+    <div className="mx-auto w-full max-w-6xl px-6 pt-40 pb-24">
       <div className="flex flex-col items-center text-center">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">
           Error 404

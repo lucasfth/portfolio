@@ -1,10 +1,11 @@
 import ThemeImage from "@/components/ThemeImage";
 import Link from "next/link";
+import DetailHeader from "@/components/DetailHeader";
+import PageSection from "@/components/PageSection";
 import Markdown from "@/components/Markdown";
 import BlogComments from "./BlogComments";
 import { getBlogPosts, getBlogPost } from "@/lib/content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
-import { ArrowLeft } from "lucide-react";
 
 export function generateStaticParams() {
   return getBlogPosts().map((post) => ({ postId: post.slug }));
@@ -79,23 +80,7 @@ export default async function BlogPost({
   return (
     <>
       {/* Header */}
-      <header className="relative px-6 pt-32 pb-10 sm:pt-40">
-        <div className="mx-auto w-full max-w-[45rem]">
-          <Link
-            href="/blog"
-            className="group mb-10 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-1" />
-            Blog
-          </Link>
-          {date && (
-            <p className="mb-4 font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              {date}
-            </p>
-          )}
-          <h1 className="font-heading text-4xl leading-[1.05] tracking-tight sm:text-6xl">
-            {post.title}
-          </h1>
+      <DetailHeader backHref="/blog" backLabel="Blog" eyebrow={date || undefined} title={post.title}>
           {(post.image || post.imageLight || post.imageDark) && (
             <div data-terminal-media
               style={post.imageWidth && post.imageHeight ? { aspectRatio: `${post.imageWidth} / ${post.imageHeight}` } : undefined}
@@ -110,22 +95,23 @@ export default async function BlogPost({
               />
             </div>
           )}
-        </div>
-      </header>
+      </DetailHeader>
 
       {/* Body */}
-      <article className="mx-auto w-full max-w-3xl px-6 pb-16">
-        <Markdown>{post.body}</Markdown>
-      </article>
+      <PageSection className="pb-16">
+        <article>
+          <Markdown>{post.body}</Markdown>
+        </article>
+      </PageSection>
 
       {/* Comments */}
-      <section className="mx-auto w-full max-w-3xl px-6 pb-24">
+      <PageSection className="pb-24">
         <div className="hairline-top mb-10 w-full" />
         <h2 className="font-heading text-3xl">Comments</h2>
         <div className="mt-6">
           <BlogComments postId={postId} />
         </div>
-      </section>
+      </PageSection>
     </>
   );
 }

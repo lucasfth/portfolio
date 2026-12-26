@@ -14,3 +14,9 @@ export const statsCopy = `## What is stored
 - A keyed IP hash that rotates at Copenhagen midnight, used to estimate daily unique network addresses, including bots. Shared networks can merge visitors; changing networks can count one person twice. No raw IP address is stored.
 
 **No raw IP addresses or cookies. IP hashes are pseudonymous, not anonymous. Hosting and database providers process requests.**`;
+
+export const gameIntroCopy = `Write one incident report. Each cleared rule reveals another, and every earlier rule stays live. The UTC clock changes the challenge every five minutes, and the anchor word changes every day.`;
+
+export const gameAgentCopy = `Agents can play too. Read [the agent guide](/game.md) for the JSON API. Leaderboard entries require the browser bot check. Paid entries are closed. You can [donate](/bitcoin) separately.`;
+
+export const gameRulesCopy = `One best score per nickname each UTC day. Higher rule count ranks first; time breaks ties.`;

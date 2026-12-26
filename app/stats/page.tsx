@@ -1,5 +1,6 @@
 import Markdown from "@/components/Markdown";
 import PageHero from "@/components/PageHero";
+import PageSection from "@/components/PageSection";
 import { statsCopy } from "@/lib/page-copy";
 import StatsLive from "@/components/StatsLive";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
@@ -55,7 +56,7 @@ export default async function StatsPage() {
   return (
     <>
       <PageHero eyebrow="Live" title="Stats" description={DESCRIPTION} />
-      <section className="mx-auto w-full max-w-4xl px-6 pb-24">
+      <PageSection wide className="pb-24">
         <p className="mb-10 font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
           {available
             ? `${numberFormat.format(overview.total)} visits recorded. First visit ${
@@ -67,9 +68,11 @@ export default async function StatsPage() {
         </p>
         <StatsLive initial={overview} available={available} />
         <div className="mt-20 border-t border-border pt-8">
-          <Markdown>{statsCopy}</Markdown>
+          <div className="max-w-3xl">
+            <Markdown>{statsCopy}</Markdown>
+          </div>
         </div>
-      </section>
+      </PageSection>
     </>
   );
 }

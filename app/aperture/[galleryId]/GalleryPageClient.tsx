@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type React from "react";
 import Image from "next/image";
-import Link from "next/link";
+import DetailHeader from "@/components/DetailHeader";
 import Lightbox from "@/components/Lightbox";
-import { ArrowLeft, Camera } from "lucide-react";
+import { Camera } from "lucide-react";
 import type { GalleryImage } from "@/lib/content";
 import "./GalleryPage.css";
 
@@ -14,6 +14,8 @@ interface GalleryPageClientProps {
   description: string;
   afterword?: React.ReactNode;
   images: GalleryImage[];
+  /** Photo buttons rendered by Blood, in the same order as `images`. */
+  nativeGrid?: string;
 }
 
 export default function GalleryPageClient({
@@ -21,28 +23,26 @@ export default function GalleryPageClient({
   description,
   afterword,
   images,
+  nativeGrid,
 }: GalleryPageClientProps) {
   const [enlargedIndex, setEnlargedIndex] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  // Stable object: opening the lightbox must not rebuild the grid and drop focus.
+  const nativeHtml = useMemo(
+    () => (nativeGrid ? { __html: nativeGrid } : undefined),
+    [nativeGrid],
+  );
+
+  function openNativeImage(event: React.MouseEvent<HTMLDivElement>) {
+    const item = (event.target as Element).closest(".gallery-item");
+    const index = item ? Array.from(event.currentTarget.children).indexOf(item) : -1;
+    if (index >= 0) setEnlargedIndex(index);
+  }
 
   return (
     <>
-      <header className="relative px-6 pt-32 pb-10 sm:pt-40">
-        <div className="mx-auto w-full max-w-4xl">
-          <Link
-            href="/aperture"
-            className="group mb-10 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft
-              size={14}
-              className="transition-transform group-hover:-translate-x-1"
-            />
-            Aperture
-          </Link>
-          <h1 className="font-heading text-4xl leading-[1.05] tracking-tight sm:text-6xl">
-            {title}
-          </h1>
+      <DetailHeader backHref="/aperture" backLabel="Aperture" title={title}>
           {description && (
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground">
               {description}
@@ -57,37 +57,45 @@ export default function GalleryPageClient({
               {afterword}
             </div>
           )}
-        </div>
-      </header>
+      </DetailHeader>
 
       <div className="gallery-container pb-20">
-        <div className="gallery-grid">
-          {images.map((image, index) => (
-            <button
-              key={image.src}
-              className="gallery-item"
-              disabled={!ready}
-              onClick={() => setEnlargedIndex(index)}
-              aria-label={`Enlarge image ${image.alt}`}
-            >
-              <Image
-                src={image.src}
-                alt={image.alt}
-                width={800}
-                height={600}
-                sizes="(max-width: 600px) 100vw, (max-width: 800px) 50vw, 25vw"
-                className="gallery-image"
-              />
-              {image.camera || image.date ? (
-                <span className="gallery-meta">
-                  {image.camera ?? ""}
-                  {image.camera && image.date ? " · " : ""}
-                  {image.date ?? ""}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
+        {nativeHtml ? (
+          <div
+            className="gallery-grid"
+            data-renderer="blood"
+            onClick={openNativeImage}
+            dangerouslySetInnerHTML={nativeHtml}
+          />
+        ) : (
+          <div className="gallery-grid">
+            {images.map((image, index) => (
+              <button
+                key={image.src}
+                className="gallery-item"
+                disabled={!ready}
+                onClick={() => setEnlargedIndex(index)}
+                aria-label={`Enlarge image ${image.alt}`}
+              >
+                <Image
+                  src={image.src}
+                  alt={image.alt}
+                  width={800}
+                  height={600}
+                  sizes="(max-width: 600px) 100vw, (max-width: 800px) 50vw, 25vw"
+                  className="gallery-image"
+                />
+                {image.camera || image.date ? (
+                  <span className="gallery-meta">
+                    {image.camera ?? ""}
+                    {image.camera && image.date ? " · " : ""}
+                    {image.date ?? ""}
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {enlargedIndex !== null && (

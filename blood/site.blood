@@ -871,27 +871,40 @@ fn render_cv_entry(title: str, org: str, org_url: str, dates: str, description: 
     out
 }
 
-/// Render a gallery image item.
+/// Render one gallery photo button, matching the grid in GalleryPageClient.tsx.
 fn render_gallery_image(src: str, alt: str, camera: str, date: str) -> str {
-    let out = std.text.with_capacity(400)
-    std.text.push(mut out, "<button class=\"gallery-item\" type=\"button\" style=\"position: relative; overflow: hidden; border-radius: 14px; border: 1px solid var(--color-border); margin-bottom: 14px; break-inside: avoid; padding: 0; background: none; cursor: pointer; width: 100%;\">\n")
-    std.text.push(mut out, "<img src=\"")
-    std.text.push(mut out, escape_html(src))
+    let out = std.text.with_capacity(1600)
+    let encoded = ""
+    std.url.encode_component(mut encoded, src)
+    std.text.push(mut out, "<button type=\"button\" class=\"gallery-item\" data-renderer=\"blood\" aria-label=\"Enlarge image ")
+    std.text.push(mut out, escape_html(alt))
+    std.text.push(mut out, "\"><img src=\"")
+    push_image_url(mut out, encoded, "1920")
     std.text.push(mut out, "\" alt=\"")
     std.text.push(mut out, escape_html(alt))
-    std.text.push(mut out, "\" style=\"width: 100%; height: auto; display: block; border-radius: 13px;\" loading=\"lazy\" />\n")
+    std.text.push(mut out, "\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\" sizes=\"(max-width: 600px) 100vw, (max-width: 800px) 50vw, 25vw\" srcset=\"")
+    push_image_candidate(mut out, encoded, "256")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "384")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "640")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "750")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "828")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "1080")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "1200")
+    std.text.push(mut out, ", ")
+    push_image_candidate(mut out, encoded, "1920")
+    std.text.push(mut out, "\" class=\"gallery-image\" />")
     if camera.len > 0 || date.len > 0 {
-        std.text.push(mut out, "<span class=\"gallery-meta\" style=\"position: absolute; left: 10px; bottom: 10px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-foreground); text-shadow: 0 1px 4px color-mix(in srgb, var(--color-background) 80%, transparent);\">\n")
-        if camera.len > 0 {
-            std.text.push(mut out, escape_html(camera))
-        }
-        if camera.len > 0 && date.len > 0 {
-            std.text.push(mut out, " &middot; ")
-        }
-        if date.len > 0 {
-            std.text.push(mut out, escape_html(date))
-        }
-        std.text.push(mut out, "</span>\n")
+        std.text.push(mut out, "<span class=\"gallery-meta\">")
+        std.text.push(mut out, escape_html(camera))
+        if camera.len > 0 && date.len > 0 { std.text.push(mut out, " &middot; ") }
+        std.text.push(mut out, escape_html(date))
+        std.text.push(mut out, "</span>")
     }
     std.text.push(mut out, "</button>\n")
     out
@@ -1133,12 +1146,23 @@ fn native_pages(records: std.json.Value) -> str fails { std.NotFound } {
         e += 1
     }
 
+    let images: buf<std.json.Value> = std.buf.new<std.json.Value>()
+    let image_records = records.get("images")?
+    let f = 0u64
+    while f < image_records.len() {
+        let image = image_records.at(f)?
+        let src = json_str(image, "src")
+        images.push(native_row(src, render_gallery_image(src, json_str(image, "alt"), json_str(image, "camera"), json_str(image, "date"))))
+        f += 1
+    }
+
     let pages = std.json.object()
     std.json.ObjectBuilder.push(mut pages, "bodies", std.json.Value.List { items: bodies })
     std.json.ObjectBuilder.push(mut pages, "posts", std.json.Value.List { items: posts })
     std.json.ObjectBuilder.push(mut pages, "projects", std.json.Value.List { items: projects })
     std.json.ObjectBuilder.push(mut pages, "photos", std.json.Value.List { items: photos })
     std.json.ObjectBuilder.push(mut pages, "galleries", std.json.Value.List { items: galleries })
+    std.json.ObjectBuilder.push(mut pages, "images", std.json.Value.List { items: images })
     std.json.Value.encode(std.json.ObjectBuilder.finish(pages))
 }
 

@@ -36,7 +36,7 @@ smoke() {
 
   # Bodies and lists must be served from Blood, not the React fallback.
   local page
-  for page in about bitcoin contact privacy developers stats projects/fafnir; do
+  for page in about bitcoin contact privacy developers stats game projects/fafnir; do
     curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
       grep -Fq 'class="md-body" data-renderer="blood"' "$tmp/page.html" || return 1
   done
@@ -44,6 +44,8 @@ smoke() {
     curl -fsS --max-time 12 -H 'Accept: text/html' "$site/$page" -o "$tmp/page.html" &&
       grep -Fq 'data-renderer="blood"' "$tmp/page.html" || return 1
   done
+  curl -fsS --max-time 12 -H 'Accept: text/html' "$site/aperture/nature" -o "$tmp/page.html" &&
+    grep -Fq 'class="gallery-item" data-renderer="blood"' "$tmp/page.html" || return 1
 
   curl -fsS --max-time 12 "$site/" -o "$tmp/home" && test -s "$tmp/home" &&
     curl -fsS --max-time 12 "$site/api/game/leaderboard" | jq -e '.scores | type=="array"' >/dev/null || return 1

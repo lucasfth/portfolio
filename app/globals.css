@@ -660,12 +660,12 @@
 h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
 
 /* ---------- Field Notes (FN1) ----------
-   Compact centered 860px column. Catppuccin Latte/Mocha via existing
+   Same 72rem column as PageHero. Catppuccin Latte/Mocha via existing
    --color-* variables. Shared serif headings, sans body.
    No new colors, no shell changes, scoped to homepage only.
 */
 .fn-column {
-  max-width: 860px;
+  max-width: 72rem;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -684,7 +684,7 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
 }
 .fn-hero-heading {
   font-family: var(--font-heading);
-  font-size: 56px;
+  font-size: 4.5rem;
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
@@ -944,14 +944,18 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
   border-top: 1px solid var(--color-border);
 }
 
+/* Matches PageHero: text-5xl, then sm:text-7xl. */
+@media (max-width: 639px) {
+  .fn-hero-heading {
+    font-size: 3rem;
+  }
+}
+
 /* ---- Tablet (768px-1023px) ---- */
 @media (min-width: 768px) and (max-width: 1023px) {
   .fn-hero {
     gap: 28px;
     padding: 130px 0 48px;
-  }
-  .fn-hero-heading {
-    font-size: 48px;
   }
 }
 
@@ -961,9 +965,6 @@ h1, h2, h3, h4, h5, h6, .font-heading { font-optical-sizing: auto; }
     grid-template-columns: 1fr;
     gap: 32px;
     padding: 120px 0 40px;
-  }
-  .fn-hero-heading {
-    font-size: 43px;
   }
   .fn-hero-intro {
     font-size: 16px;

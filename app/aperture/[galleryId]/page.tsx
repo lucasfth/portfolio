@@ -4,6 +4,7 @@ import {
   getGalleries,
   getGalleryImages,
 } from "@/lib/content";
+import { nativeRows } from "@/lib/native-pages";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { notFound } from "next/navigation";
 
@@ -61,6 +62,7 @@ export default async function GalleryPage({
         gallery.afterword ? <Markdown>{gallery.afterword}</Markdown> : undefined
       }
       images={images}
+      nativeGrid={nativeRows("images", images.map((image) => image.src))}
     />
   );
 }

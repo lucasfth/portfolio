@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import BotId from "./BotId";
 import { usesBotId } from "@/lib/game/human-platform";
 import GameClient from "./GameClient";
+import Markdown from "@/components/Markdown";
+import { gameAgentCopy, gameIntroCopy, gameRulesCopy } from "@/lib/page-copy";
 import { createChallenge } from "@/lib/game/challenge";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
@@ -31,6 +33,9 @@ export default function GamePage() {
         initialChallenge={createChallenge(now)}
         initialNow={now.toISOString()}
         useBotId={useBotId}
+        intro={<Markdown>{gameIntroCopy}</Markdown>}
+        agentNote={<Markdown>{gameAgentCopy}</Markdown>}
+        rules={<Markdown>{gameRulesCopy}</Markdown>}
       />
     </>
   );

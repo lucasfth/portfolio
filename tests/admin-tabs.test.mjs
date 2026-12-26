@@ -122,5 +122,6 @@ test("finance text never sits on the dots, and the phone tab row shows it scroll
   assert.doesNotMatch(css, /#admin-finance \{/, "the nested finance card shares this id and must keep its own surface");
   assert.match(css, /@media \(max-width: 999px\) \{[^@]*\.admin-tabs \{[^}]*mask-image: linear-gradient/);
   assert.match(readFileSync("components/AdminTabs.tsx", "utf8"), /scrollTo\(/);
-  assert.match(readFileSync("components/AdminDashboard.tsx", "utf8"), /failedCron === 1 \? "job" : "jobs"/);
+  // Singular/plural wording now lives in the shared cronCellText helper.
+  assert.match(readFileSync("components/AdminDashboard.tsx", "utf8"), /failed === 1 \? "job" : "jobs"/);
 });

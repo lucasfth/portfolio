@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GithubGroup, GithubPayload } from "@/lib/admin/types";
 import { githubScope, relevantPull } from "@/lib/admin/github.mjs";
 import AdminField from "@/components/AdminField";
+import EmptyState from "@/components/admin/EmptyState";
 
 function Group({ group }: { group: GithubGroup }) {
   const [all, setAll] = useState(false);
@@ -21,7 +22,7 @@ function Group({ group }: { group: GithubGroup }) {
       <label className="flex w-fit cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={event => setAll(event.target.checked)} className="accent-accent" />All PRs in {group.personal ? "Personal" : group.owner}</label>
       {group.limitations.map((notice, i) => <p role="status" key={i} className="text-sm text-muted-foreground">{notice}</p>)}
       <p className="font-mono text-xs text-muted-foreground">Commits and issues: last 24 hours, up to 6 recent entries per repository. Open PRs: current, all ages.</p>
-      {group.repositories.length === 0 ? <p className="text-sm text-muted-foreground">{group.repositoriesComplete ? "No accessible repositories." : "Repositories unavailable."}</p> : null}
+      {group.repositories.length === 0 ? <EmptyState>{group.repositoriesComplete ? "No accessible repositories." : "Repositories unavailable."}</EmptyState> : null}
       {rows(repositories.slice(0, 5))}
       {repositories.length > 5 && <details className="border-t border-border pt-3">
         <summary className="cursor-pointer py-2 font-mono text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">More repositories ({repositories.length - 5}) · includes inactive or incomplete sources</summary>
@@ -39,15 +40,15 @@ function Repository({ repo, all }: { repo: GithubGroup["repositories"][number]; 
     <div className="grid min-w-0 gap-5 border-t border-border py-3 md:grid-cols-3">
       <div><h4 className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Open pull requests</h4>
         {!repo.pullsComplete ? <p className="text-xs text-muted-foreground">Partial or unavailable PR/review source.</p> : null}
-        {!pulls.length ? <p className="text-sm text-muted-foreground">{repo.pullsComplete ? "No matching open PRs." : "No matching PRs loaded; coverage incomplete."}</p> : null}
+        {!pulls.length ? <EmptyState>{repo.pullsComplete ? "No matching open PRs." : "No matching PRs loaded; coverage incomplete."}</EmptyState> : null}
         <ul>{pulls.map(pull => <li key={pull.number} className="py-2"><a href={pull.url} target="_blank" rel="noopener noreferrer" className="block break-words text-sm hover:underline"><AdminField text={`#${pull.number} ${pull.title}`} /></a>{pull.reviewers.some(login => login.toLowerCase() === "lucasfth") ? <span className="text-xs text-muted-foreground">Review requested</span> : null}</li>)}</ul>
       </div>
       <div><h4 className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Recent commits</h4>
-        {!repo.activityComplete ? <p className="text-xs text-muted-foreground">Activity source unavailable.</p> : !repo.commits.length ? <p className="text-sm text-muted-foreground">No recent commits.</p> : null}
+        {!repo.activityComplete ? <p className="text-xs text-muted-foreground">Activity source unavailable.</p> : !repo.commits.length ? <EmptyState>No recent commits.</EmptyState> : null}
         <ul>{repo.commits.map(commit => <li key={commit.sha} className="py-2"><a href={commit.url} target="_blank" rel="noopener noreferrer" className="block break-words text-sm hover:underline"><AdminField text={commit.message} /></a><span className="text-xs text-muted-foreground">{commit.author}</span></li>)}</ul>
       </div>
       <div><h4 className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Issues touched</h4>
-        {repo.activityComplete && !repo.issues.length ? <p className="text-sm text-muted-foreground">No recent issues by lucasfth.</p> : null}
+        {repo.activityComplete && !repo.issues.length ? <EmptyState>No recent issues by lucasfth.</EmptyState> : null}
         <ul>{repo.issues.map(issue => <li key={issue.number} className="py-2"><a href={issue.url} target="_blank" rel="noopener noreferrer" className="block break-words text-sm hover:underline"><AdminField text={`#${issue.number} ${issue.title}`} /></a><span className="text-xs text-muted-foreground">{issue.state.toLowerCase()}</span></li>)}</ul>
       </div>
     </div>
@@ -59,7 +60,7 @@ export default function AdminGithub({ payload }: { payload: GithubPayload }) {
     {payload.scope === "personal" ? <p role="status" className="mb-3 text-sm text-muted-foreground">Personal repositories only · organizations intentionally excluded. Counts cover token-selected accessible repositories, not all personal repositories.</p> : null}
     {payload.coverage !== "complete" ? <p role="status" className="mb-3 text-sm text-muted-foreground">Partial GitHub coverage. Counts apply only to loaded accessible sources.</p> : null}
     {payload.limitations?.map((notice, i) => <p role="status" key={i} className="mb-2 text-sm text-muted-foreground">{notice}</p>)}
-    {payload.groups.length === 0 ? <p className="text-sm text-muted-foreground">No GitHub groups loaded. Coverage notices above still apply.</p> : null}
+    {payload.groups.length === 0 ? <EmptyState>No GitHub groups loaded. Coverage notices above still apply.</EmptyState> : null}
     {payload.groups.map(group => <Group key={group.owner} group={group} />)}
   </div>;
 }

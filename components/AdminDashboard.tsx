@@ -32,8 +32,11 @@ import { overnightReports, overnightReportText, todaysCalendar, calendarFetchTim
 import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence, packagesDropText, packagesMetaText } from "@/lib/admin/packages.mjs";
 import StatsCard from "@/components/admin/StatsCard";
 import ListRow from "@/components/admin/ListRow";
+import PanelShell from "@/components/admin/PanelShell";
+import StatusBadge from "@/components/admin/StatusBadge";
+import EmptyState from "@/components/admin/EmptyState";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
 
 type SessionShape = {
   access_token: string;
@@ -193,18 +196,21 @@ function Panel({
   eyebrow: string; title?: string; meta?: string | null; state: ModuleState; error?: string | null; children: ReactNode; className?: string; loading?: boolean; ready: boolean; loadingFields?: string[];
 }) {
   const isLoading = loading || state === "loading";
-  // Card cannot render a <section>, so the id-bearing element stays a section and
-  // the Card supplies the shadcn card surface inside it.
-  return <section id={`admin-${eyebrow.toLowerCase()}`} className={`admin-panel border border-border bg-card ${className}`}>
-    <Card className="rounded-none border-0 bg-transparent py-0 shadow-none">
-    <CardHeader className="admin-panel-header"><div className="min-w-0"><p className={`${MONO} text-[10px] ${TRACK} text-muted-foreground`}>{eyebrow}</p>{title ? <h2 className="mt-1 text-base font-medium tracking-tight">{title}</h2> : null}</div><div className="min-w-0 text-right">{meta ? <p className={`${MONO} text-[10px] text-muted-foreground`}>{meta}</p> : null}<span className="mt-1 inline-flex items-center gap-1.5"><Dot state={state} /><span className={`${MONO} text-[10px] text-foreground`}>{stateWord(state)}</span></span></div></CardHeader>
-    <CardContent className="admin-panel-body">
-      {!ready && state === "loading" ? <div role="status" aria-label={`Loading ${eyebrow} data`} className="space-y-3 text-sm text-muted-foreground"><span className="sr-only">Loading {eyebrow} data</span>{loadingFields.map(text => <AdminField key={text} text={text} loading />)}</div>
-        : !ready && state === "error" ? <p role="status" className="text-sm text-foreground">Unavailable: {error ?? "source error"}</p>
-        : <>{error && ready ? <p role="status" className="mb-4 border-l-2 border-amber-400 pl-3 text-sm text-foreground">Refresh unavailable ({error}); showing last available data.</p> : null}{isLoading && ready ? <p role="status" className="mb-4 text-xs text-muted-foreground">Updating; showing last available data.</p> : null}{children}</>}
-    </CardContent>
-    </Card>
-  </section>;
+  // PanelShell renders the id-bearing landmark element itself (the shared
+  // Card renders a div) and supplies the shadcn card surface inside it. The
+  // frame classes live on PanelShell: "admin-panel border border-border bg-card".
+  return <PanelShell
+    id={`admin-${eyebrow.toLowerCase()}`}
+    className={className}
+    eyebrow={eyebrow}
+    title={title}
+    meta={meta ?? undefined}
+    right={<span className="mt-1 inline-flex items-center gap-1.5"><Dot state={state} /><span className={`${MONO} text-[10px] text-foreground`}>{stateWord(state)}</span></span>}
+  >
+    {!ready && state === "loading" ? <div role="status" aria-label={`Loading ${eyebrow} data`} className="space-y-3 text-sm text-muted-foreground"><span className="sr-only">Loading {eyebrow} data</span>{loadingFields.map(text => <AdminField key={text} text={text} loading />)}</div>
+      : !ready && state === "error" ? <p role="status" className="text-sm text-foreground">Unavailable: {error ?? "source error"}</p>
+      : <>{error && ready ? <p role="status" className="mb-4 border-l-2 border-amber-400 pl-3 text-sm text-foreground">Refresh unavailable ({error}); showing last available data.</p> : null}{isLoading && ready ? <p role="status" className="mb-4 text-xs text-muted-foreground">Updating; showing last available data.</p> : null}{children}</>}
+  </PanelShell>;
 }
 
 type BoardCell = {
@@ -257,8 +263,21 @@ function CronSidebar({ data, error, openDetail }: { data: CronPayload | null; er
   const [showPaused, setShowPaused] = useState(false);
   const visible = (data?.jobs ?? []).filter(job => job.enabled || showPaused);
   async function copy(ref: string) { try { await navigator.clipboard.writeText(ref); setCopied(ref); window.setTimeout(() => setCopied(null), 1600); } catch { setCopied("unavailable"); } }
-  return <aside id="admin-cron" className="admin-panel border border-border bg-card p-4" aria-label="Scheduled jobs">
-    <header className="flex items-baseline justify-between border-b border-border pb-3"><div><p className={`${MONO} text-[10px] ${TRACK} text-muted-foreground`}>Scheduler</p><h2 className="mt-1 text-sm font-medium">Cron status</h2></div><span className={`${MONO} text-[10px] text-muted-foreground`}>{data ? fmtTime(data.generatedAt) : "--:--"}</span></header>
+  // The eyebrow and title sizes and the header/body padding are the ones this
+  // panel has always used; the shared frame defaults are the other panels'.
+  return <PanelShell
+    as="aside"
+    id="admin-cron"
+    aria-label="Scheduled jobs"
+    eyebrow="Scheduler"
+    eyebrowClassName="text-[10px] tracking-[0.18em]"
+    title="Cron status"
+    titleClassName="text-sm tracking-normal"
+    meta={data ? fmtTime(data.generatedAt) : "--:--"}
+    metaClassName="text-[10px]"
+    headerClassName="border-b-0 pb-3"
+    bodyClassName="px-4 pb-4"
+  >
     {error ? <p role="status" className={`${MONO} mt-3 text-xs text-rose-300`}>Status unavailable: {error}{data ? " · showing previous data" : ""}</p> : null}
     {!data && !error ? <div className="mt-4 space-y-3 text-sm text-muted-foreground" role="status" aria-label="Loading scheduled jobs"><AdminField text="Loading scheduled jobs" loading /><AdminField text="Waiting for next run times" loading /></div> : null}
     {data ? <>
@@ -272,12 +291,13 @@ function CronSidebar({ data, error, openDetail }: { data: CronPayload | null; er
         // not run yet; any other unrecognised value stays "UNKNOWN · <value>"
         // so the raw value is still visible.
         const label = !job.enabled ? "PAUSED" : running ? "RUNNING" : failed ? "FAILED" : overdue ? "OVERDUE" : unknown ? (status === "unknown" && !job.lastRun ? "NOT RUN YET" : status === "unknown" ? "STATUS UNKNOWN" : `UNKNOWN · ${job.status}`) : job.status.toUpperCase();
-        return <div key={job.id} className="border-b border-border pb-3 last:border-0"><button type="button" data-dialog-focusable onClick={event => openDetail(scheduledJobDetail(job, [...(data?.limitations ?? []), ...(error ? [`Refresh unavailable (${error}); showing last available data.`] : [])]), event.currentTarget)} className="block w-full text-left hover:bg-foreground/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><span className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 text-sm [overflow-wrap:anywhere]">{job.name}</span><span className={`${MONO} text-[10px] text-foreground`}>{label}</span></span><span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{job.kind} · {job.nextRun ? `next ${fmtTime(job.nextRun)}` : "next unknown"}</span>{job.lastRun ? <span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>Last run {fmtTime(job.lastRun)}</span> : null}<span className="mt-2 block text-xs text-foreground/80">{job.summary}</span></button>{job.reference ? <button type="button" data-dialog-focusable onClick={() => void copy(job.reference!)} className={`${MONO} mt-2 block max-w-full break-all text-left text-[10px] text-muted-foreground underline`}>{copied === job.reference ? "Copied" : copied === "unavailable" ? "Clipboard unavailable" : `${job.referenceType ?? "reference"}: ${job.reference}`}</button> : null}</div>;
+        const tone = !job.enabled || unknown ? "neutral" : running ? "ok" : failed ? "error" : overdue ? "warn" : "neutral";
+        return <div key={job.id} className="border-b border-border pb-3 last:border-0"><button type="button" data-dialog-focusable onClick={event => openDetail(scheduledJobDetail(job, [...(data?.limitations ?? []), ...(error ? [`Refresh unavailable (${error}); showing last available data.`] : [])]), event.currentTarget)} className="block w-full text-left hover:bg-foreground/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><span className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 text-sm [overflow-wrap:anywhere]">{job.name}</span><StatusBadge tone={tone} label={label} className="mt-0.5" /></span><span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{job.kind} · {job.nextRun ? `next ${fmtTime(job.nextRun)}` : "next unknown"}</span>{job.lastRun ? <span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>Last run {fmtTime(job.lastRun)}</span> : null}<span className="mt-2 block text-xs text-foreground/80">{job.summary}</span></button>{job.reference ? <button type="button" data-dialog-focusable onClick={() => void copy(job.reference!)} className={`${MONO} mt-2 block max-w-full break-all text-left text-[10px] text-muted-foreground underline`}>{copied === job.reference ? "Copied" : copied === "unavailable" ? "Clipboard unavailable" : `${job.referenceType ?? "reference"}: ${job.reference}`}</button> : null}</div>;
       })}</div>
       {data.limitations.length ? <ul className={`${MONO} mt-3 space-y-1 text-[10px] text-muted-foreground`}>{data.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul> : null}
-      <button type="button" onClick={()=>setShowPaused(v=>!v)} className={`${MONO} mt-3 text-[10px] text-muted-foreground underline`}>{showPaused?"Collapse paused jobs":"Show paused jobs"}</button>
+      <Button variant="ghost" size="xs" onClick={()=>setShowPaused(v=>!v)} className={`${MONO} mt-3 text-[10px] text-muted-foreground underline`}>{showPaused?"Collapse paused jobs":"Show paused jobs"}</Button>
     </> : null}
-  </aside>;
+  </PanelShell>;
 }
 
 function FinancePanel({ finance, error, refreshing, openDetail }: { finance: FinancePayload | null; error: string | null; refreshing: boolean; openDetail: (detail: AdminDetail, opener: HTMLElement) => void }) {
@@ -887,9 +907,9 @@ export default function AdminDashboard() {
           {packages ? (
             <AdminPackages report={packages} />
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <EmptyState>
               {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}
-            </p>
+            </EmptyState>
           )}
         </Panel>
 
@@ -913,11 +933,11 @@ export default function AdminDashboard() {
               {calendarText(calendar).length > 0 ? (
                 calendarText(calendar).map((line, i) => <p key={`${i}-${line}`} className="block text-sm text-foreground/80">{line}</p>)
               ) : (
-                <p className="text-sm text-muted-foreground">The calendar report has no readable entries.</p>
+                <EmptyState>The calendar report has no readable entries.</EmptyState>
               )}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">No calendar report for today</p>
+            <EmptyState>No calendar report for today</EmptyState>
           )}
         </Panel>
 
@@ -931,7 +951,7 @@ export default function AdminDashboard() {
           ready={reports !== null}
         >
           {tonight.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing ran yet. Reports land automatically from the overnight jobs.</p>
+            <EmptyState>Nothing ran yet. Reports land automatically from the overnight jobs.</EmptyState>
           ) : (
             <div className="space-y-5">
               {reportKinds.map(({ kind, label }) => {
@@ -981,7 +1001,7 @@ export default function AdminDashboard() {
           loading={refreshing && Boolean(radar)}
           ready={Boolean(radar)}
         >
-          {radar?.status === "ok" && !radar.items.length ? <p className="text-sm text-muted-foreground">No signals in the latest feed.</p> : null}
+          {radar?.status === "ok" && !radar.items.length ? <EmptyState>No signals in the latest feed.</EmptyState> : null}
           <ul>
             {(radar && radar.status === "ok" ? radar.items : []).map((item, i) => (
               <li key={item.url} className="border-b border-border last:border-b-0">
@@ -1030,15 +1050,15 @@ export default function AdminDashboard() {
               return (
                 <li key={s.symbol} className="border-b border-border last:border-b-0">
                   <button type="button" data-dialog-focusable onClick={event => openDetail(stockDetail(s, stocksRefreshError), event.currentTarget)} className="admin-quote flex w-full flex-wrap items-center gap-2 py-3 text-left hover:bg-foreground/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-                    <div className="min-w-0 flex-1"><p className={`${MONO} text-xs uppercase tracking-[0.1em]`}>{s.symbol}{isTop ? <span className={`${MONO} ml-2 border border-border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.18em] text-muted-foreground/80`}>Top</span> : null}</p><p className="mt-0.5 truncate text-xs text-muted-foreground">{s.name}</p></div><Sparkline values={s.closes} up={up} />
+                    <div className="min-w-0 flex-1"><p className={`${MONO} text-xs uppercase tracking-[0.1em]`}>{s.symbol}{isTop ? <Badge variant="outline" className={`${MONO} ml-2 text-[9px] uppercase tracking-[0.18em] text-muted-foreground/80`}>Top</Badge> : null}</p><p className="mt-0.5 truncate text-xs text-muted-foreground">{s.name}</p></div><Sparkline values={s.closes} up={up} />
                     <div className="ml-auto text-right"><span className="text-sm tabular-nums">{s.price.toFixed(2)}<span className={`${MONO} ml-1 text-[11px] text-muted-foreground/70`}>{s.currency}</span></span><span className="ml-2 align-middle">{changeCell(s.changePct)}</span></div>
                   </button>
                 </li>
               );
             })}
           </ul>
-          {stocks?.status === "ok" && !stocks.stocks.length ? <p className="text-sm text-muted-foreground">No watchlist quotes available.</p> : null}
-          {stocks && stocks.stocks.length > 6 ? <button type="button" onClick={() => setShowAll(v => !v)} className={`${MONO} mt-3 text-[10px] text-muted-foreground underline`}>{showAll ? "Show fewer" : `Show all ${stocks.stocks.length} symbols`}</button> : null}
+          {stocks?.status === "ok" && !stocks.stocks.length ? <EmptyState>No watchlist quotes available.</EmptyState> : null}
+          {stocks && stocks.stocks.length > 6 ? <Button variant="ghost" size="xs" onClick={() => setShowAll(v => !v)} className={`${MONO} mt-3 text-[10px] text-muted-foreground underline`}>{showAll ? "Show fewer" : `Show all ${stocks.stocks.length} symbols`}</Button> : null}
         </Panel>
         </div>
 

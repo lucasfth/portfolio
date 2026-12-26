@@ -5,15 +5,24 @@ import { Module, createRequire } from "node:module";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import swc from "next/dist/build/swc/index.js";
+import { resolveSharedAdminModule } from "./helpers/shared-admin-modules.mjs";
 
 // One compiled copy of the real AdminDashboard module shared by every test.
 // Tests reach the pure cron helpers the same way admin-board-health.test.mjs
 // reaches Board and FinancePanel: compile the real file and export internals.
+// The shared shadcn components must resolve to real source, not the {} stub,
+// because CronSidebar renders StatusBadge inside a PanelShell frame.
 const file = process.cwd() + "/components/AdminDashboard.tsx";
 const code = swc.transformSync(readFileSync(file, "utf8"), { filename: file, jsc: { parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } }, target: "es2022" }, module: { type: "commonjs" } }).code;
 const mod = new Module(file); mod.filename = file;
 const require = createRequire(file);
-mod.require = id => id === "@/lib/admin/finance.mjs" ? require("../lib/admin/finance.mjs") : id === "@/lib/admin/detail-content.mjs" ? require("../lib/admin/detail-content.mjs") : id.startsWith("@/") ? {} : require(id);
+// Shared admin components come from real source; the data modules this harness
+// controls stay with its own mapping, including inside those components.
+const load = id => resolveSharedAdminModule(require, null,
+  next => next === "@/lib/admin/finance.mjs" ? require("../lib/admin/finance.mjs")
+    : next === "@/lib/admin/detail-content.mjs" ? require("../lib/admin/detail-content.mjs")
+    : next.startsWith("@/") ? {} : undefined)(id) ?? (id.startsWith("@/") ? {} : require(id));
+mod.require = load;
 mod._compile(code + "\nexports.__CronHealth=cronHealth;exports.__CronCellText=cronCellText;exports.__CronCellState=cronCellState;exports.__CronSidebar=CronSidebar;", file);
 const cronHealth = mod.exports.__CronHealth;
 const cronCellText = mod.exports.__CronCellText;
@@ -32,7 +41,7 @@ const sidebarHtml = jobs => renderToStaticMarkup(React.createElement(CronSidebar
 const pausedFile = file;
 const pausedModule = new Module(pausedFile); pausedModule.filename = pausedFile;
 let pausedHook = 0;
-pausedModule.require = id => id === "react" ? Object.assign({}, React, { useState: initial => { const i = pausedHook++; return [i === 1, () => {}]; } }) : id === "@/lib/admin/finance.mjs" ? require("../lib/admin/finance.mjs") : id === "@/lib/admin/detail-content.mjs" ? require("../lib/admin/detail-content.mjs") : id.startsWith("@/") ? {} : require(id);
+pausedModule.require = id => id === "react" ? Object.assign({}, React, { useState: initial => { const i = pausedHook++; return [i === 1, () => {}]; } }) : load(id);
 pausedModule._compile(code + "\nexports.__CronSidebar=CronSidebar;", pausedFile);
 const sidebarWithPausedShown = jobs => { pausedHook = 0; return renderToStaticMarkup(React.createElement(pausedModule.exports.__CronSidebar, { data: payload(jobs), error: null, openDetail: () => {} })); };
 

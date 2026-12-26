@@ -6,6 +6,8 @@
 
 import { trackingUrl, parcelLine, deadlineLabel, carrierLine, packagesDropText } from "@/lib/admin/packages.mjs";
 import type { PackageParcel, PackagesReport } from "@/lib/admin/packages.mjs";
+import StatusBadge from "@/components/admin/StatusBadge";
+import EmptyState from "@/components/admin/EmptyState";
 
 const MONO = "font-mono";
 const SOURCES = ["mail", "messages", "reminders"] as const;
@@ -16,6 +18,9 @@ const cphToday = () =>
 
 const statusLabel = (parcel: PackageParcel) =>
   parcel.status === "ready" ? "Ready to collect" : parcel.status === "in_transit" ? "On the way" : "Announced";
+// Presentation only: the badge stays neutral like the previous muted status
+// text; the existing urgent deadline styling is what carries amber.
+const statusTone = (_parcel: PackageParcel): "neutral" => "neutral";
 
 function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) {
   const track = trackingUrl(parcel.carrier, parcel.tracking);
@@ -26,7 +31,7 @@ function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) 
     <li className="border-b border-border py-3 last:border-b-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
         <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
-        <span className={`${MONO} text-[10px] uppercase tracking-[0.14em] text-muted-foreground`}>{statusLabel(parcel)}</span>
+        <StatusBadge tone={statusTone(parcel)} label={statusLabel(parcel)} className="mt-0.5" />
       </div>
       <p className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{parcelLine(parcel, today)}</p>
       {deadline ? (
@@ -65,7 +70,7 @@ export default function AdminPackages({ report }: { report: PackagesReport | nul
       {report.parcels.length === 0 ? (
         // An all-dropped list says the drop count instead: the parcels were
         // there, they just could not be read.
-        dropText ? null : <p className="text-sm text-muted-foreground">No parcels right now.</p>
+        dropText ? null : <EmptyState>No parcels right now.</EmptyState>
       ) : (
         <ul className="list-none">
           {report.parcels.map((parcel) => (

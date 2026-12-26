@@ -82,13 +82,39 @@
 .admin-overview > a:hover { border-color: var(--color-accent); }
 .admin-panel:target { border-color: var(--color-accent); }
 @media (min-width: 640px) { .admin-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1280px) { .admin-overview { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .admin-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .admin-dashboard :is(button, a, summary, input):focus-visible { outline: 2px solid var(--color-ring); outline-offset: 4px; }
 .admin-dashboard :is(h1, h2, h3, h4) { font-family: var(--font-heading); }
 .admin-dashboard .text-muted-foreground\/50, .admin-dashboard .text-muted-foreground\/60, .admin-dashboard .text-muted-foreground\/70, .admin-dashboard .text-muted-foreground\/80, .admin-dashboard .text-muted-foreground\/90 { color: var(--color-muted-foreground); }
 .admin-quote svg { max-width: 64px; }
 .admin-board-value { max-height: 2.5rem; overflow: clip; }
 .admin-board-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* /admin tabs: one section at a time. The hash is the source of truth. */
+.admin-dashboard { --media-radius: 16px; }
+.admin-dashboard [hidden] { display: none !important; }
+.admin-shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.admin-content { min-width: 0; padding: 12px; border-radius: var(--media-radius); background-image: radial-gradient(circle, var(--color-border) 1px, transparent 1.5px); background-size: 22px 22px; }
+.admin-tabs { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: thin; }
+.admin-tab { display: grid; flex: 0 0 auto; align-content: center; gap: 2px; min-height: 44px; padding: 10px 16px; background: var(--color-card); transition: color .2s, background-color .2s, border-color .2s; border: 1px solid var(--color-border); border-radius: var(--media-radius); font-size: 13px; color: var(--color-muted-foreground); scroll-margin-top: 100px; }
+.admin-tab:hover, .admin-tab:focus-visible { color: var(--color-foreground); border-color: var(--color-border-strong); }
+.admin-tab[aria-current="page"] { color: var(--color-accent-foreground); border-color: var(--color-accent); background: var(--color-accent); }
+.admin-tab[aria-current="page"] .admin-tab-line, .admin-tab[aria-current="page"] .admin-tab-fault { color: var(--color-accent-foreground); }
+#admin-finance:not(.admin-panel) { border-radius: var(--media-radius); background: var(--color-background); box-shadow: 0 0 0 12px var(--color-background); }
+@media (max-width: 999px) {
+.admin-tabs { padding-right: 40px; -webkit-mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); }
+.admin-tab { max-width: 150px; }
+}
+.admin-tab-label { font-weight: 600; }
+.admin-tab-line { font-family: var(--font-mono); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-tab-fault { font-size: 11px; font-weight: 600; color: var(--color-foreground); }
+@media (prefers-reduced-motion: reduce) { .admin-tab { transition: none; } }
+.admin-columns[data-tab="work"], .admin-columns[data-tab="radar"], .admin-columns[data-tab="money"], .admin-columns[data-tab="system"] { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) {
+.admin-shell { grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
+.admin-columns[data-tab="today"] { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+.admin-tabs { position: sticky; top: 100px; flex-direction: column; flex-wrap: nowrap; overflow: visible; margin-bottom: 0; }
+}
 @media (prefers-color-scheme: light) {
 .admin-dashboard :is(.text-muted-foreground, .text-muted-foreground\/50, .text-muted-foreground\/60, .text-muted-foreground\/70, .text-muted-foreground\/80, .text-muted-foreground\/90) { color: var(--color-subtext); }
 .admin-dashboard :is(.text-foreground\/80, .text-emerald-400\/90, .text-rose-400\/90, .text-rose-300) { color: var(--color-foreground); }

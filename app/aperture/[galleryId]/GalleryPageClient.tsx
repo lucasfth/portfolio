@@ -61,12 +61,15 @@ export default function GalleryPageClient({
 
       <div className="gallery-container pb-20">
         {nativeHtml ? (
-          <div
-            className="gallery-grid"
-            data-renderer="blood"
-            onClick={openNativeImage}
-            dangerouslySetInnerHTML={nativeHtml}
-          />
+          // Disables the Blood buttons until the click handler is attached.
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!ready}>
+            <div
+              className="gallery-grid"
+              data-renderer="blood"
+              onClick={openNativeImage}
+              dangerouslySetInnerHTML={nativeHtml}
+            />
+          </fieldset>
         ) : (
           <div className="gallery-grid">
             {images.map((image, index) => (

@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { sessionFreshness, validateFleet, type FleetSnapshot, type FleetSession } from "../lib/admin/fleet.ts";
+import PanelShell from "@/components/admin/PanelShell";
+import StatusBadge from "@/components/admin/StatusBadge";
+import EmptyState from "@/components/admin/EmptyState";
 
 function timestamp(value: string | null) {
   return value ? new Date(value).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : "Not observed";
@@ -21,7 +24,7 @@ function SessionRows({ sessions, now }: { sessions: FleetSession[]; now: number 
     const freshness = sessionFreshness(session, now);
     const qualified = freshness === "stale" || freshness === "clock-skew";
     return <li key={session.sessionId} className="py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h4 className="break-words text-sm font-medium [overflow-wrap:anywhere]">{session.label}</h4><span className="font-mono text-xs uppercase text-muted-foreground">{freshness}</span></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h4 className="break-words text-sm font-medium [overflow-wrap:anywhere]">{session.label}</h4><StatusBadge tone={freshness === "stale" || freshness === "clock-skew" ? "warn" : freshness === "fresh" ? "ok" : "neutral"} label={freshness} className="font-mono text-xs uppercase" /></div>
       <p className="mt-1 font-mono text-xs text-muted-foreground">Pi · {session.sessionId.slice(0, 8)} · <span className="text-foreground"><span aria-hidden="true" className={`mr-1.5 inline-block size-2 rounded-full ${qualified ? "bg-muted-foreground" : stateTone(session)}`} />{qualified ? "Last reported: " : ""}{stateText(session)}</span>{session.state === "working" && session.toolsInFlight ? ` · ${session.toolsInFlight} tool calls in flight at source observation` : null}</p>
       <details className="mt-2"><summary className="cursor-pointer text-xs text-muted-foreground">Observation timestamps</summary>
       <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
@@ -35,18 +38,16 @@ function SessionRows({ sessions, now }: { sessions: FleetSession[]; now: number 
   })}</ul>;
 }
 export function FleetView({ data, error, now }: { data: FleetSnapshot | null; error: boolean; now: number }) {
-  return <section id="admin-fleet" aria-labelledby="fleet-heading" className="admin-panel border border-border bg-card">
-    <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-border px-5 py-3">
-      <div><p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Personal fleet · read only</p><h2 id="fleet-heading" className="mt-1 text-sm font-medium">Hugi / Pi sessions</h2></div>
-      <p className="font-mono text-xs text-muted-foreground">30-second polling · Copenhagen time</p>
-    </header>
-    <div className="space-y-5 p-5">
-      {error ? <p role="status" className="text-sm">Fleet source unavailable. {data ? "Showing last received values; freshness continues to age below." : "No fleet observation available."}</p> : null}
+  // Header padding, eyebrow, title and meta sizes are the ones this panel has
+  // always used; the shared frame defaults are the other panels' geometry.
+  return <PanelShell id="admin-fleet" aria-labelledby="fleet-heading" eyebrow="Personal fleet · read only" eyebrowClassName="text-[11px]" title="Hugi / Pi sessions" headingId="fleet-heading" titleClassName="text-sm tracking-normal" meta="30-second polling · Copenhagen time" metaClassName="text-xs" headerClassName="gap-3 px-5 py-3" bodyClassName="space-y-5 p-5">
+    {error ? <p role="status" className="text-sm">Fleet source unavailable. {data ? "Showing last received values; freshness continues to age below." : "No fleet observation available."}</p> : null}
       {!data && !error ? <p role="status" className="text-sm text-muted-foreground">Checking fleet source…</p> : null}
       {data ? <>
         <div className="grid gap-3">{data.hosts.map(host => {
           const age = host.lastReceivedAt ? now - Date.parse(host.lastReceivedAt) : null;
           const status = age === null ? "Never seen" : age < -30_000 ? "Clock skew" : age > 120_000 ? "Stale" : "Recent receipt";
+          const statusTone = age === null ? "warn" : age < -30_000 ? "error" : age > 120_000 ? "warn" : "ok";
           const active = host.sessions.filter(s => ["working", "blocked", "error", "unknown"].includes(s.state) && sessionFreshness(s, now) === "fresh").sort((a, b) => Number(b.state === "working") - Number(a.state === "working"));
           const stale = host.sessions.filter(s => ["working", "blocked", "error", "unknown"].includes(s.state) && sessionFreshness(s, now) !== "fresh");
           const visibleActive = active.slice(0, 3);
@@ -54,9 +55,9 @@ export function FleetView({ data, error, now }: { data: FleetSnapshot | null; er
           const quiet = host.sessions.filter(s => ["idle", "done"].includes(s.state));
           const ended = host.sessions.filter(s => s.state === "ended");
           return <article key={host.id} className="min-w-0 border border-border p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-medium">{host.id === "gimle" ? "Gimle" : "Personal MacBook Pro"}</h3><span className="font-mono text-xs uppercase">{status}</span></div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-medium">{host.id === "gimle" ? "Gimle" : "Personal MacBook Pro"}</h3><StatusBadge tone={statusTone} label={status} className="font-mono text-xs uppercase" /></div>
             <p className="mt-2 text-xs text-muted-foreground">{active.length} current active / needs attention · {stale.length} stale · {quiet.length} quiet · last receipt {timestamp(host.lastReceivedAt)}</p>
-            {!host.sessions.length ? <p className="mt-3 text-sm text-muted-foreground">{host.lastReceivedAt ? "No sessions within retention. The host was previously seen." : "No report received. Setup or host availability is not established."}</p> : null}
+            {!host.sessions.length ? <EmptyState className="mt-3">{host.lastReceivedAt ? "No sessions within retention. The host was previously seen." : "No report received. Setup or host availability is not established."}</EmptyState> : null}
             <SessionRows sessions={visibleActive} now={now} />
             {remainingActive.length ? <details className="mt-3 border-t border-border pt-3"><summary className="cursor-pointer font-mono text-xs text-muted-foreground">More current sessions ({remainingActive.length})</summary><SessionRows sessions={remainingActive} now={now} /></details> : null}
             {stale.length ? <details className="mt-3 border-t border-border pt-3"><summary className="cursor-pointer font-mono text-xs text-muted-foreground">Stale / clock-skew sessions ({stale.length})</summary><SessionRows sessions={stale} now={now} /></details> : null}
@@ -69,8 +70,7 @@ export function FleetView({ data, error, now }: { data: FleetSnapshot | null; er
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Native Pi reports state and process heartbeats, not task progress or success. A completed tool can have failed. Stale means reports are old, not that work is stalled. Ended means a reporter sent an end marker; abrupt exits may remain stale. Quiet sessions are not inferred complete.</p>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Name a session explicitly with /fleet-name. Automatic session names currently contain prompt excerpts and are not exported. Labels are operator-approved; prompts, paths, names and tool content are not collected. Older reporters lack activity detail. Ended rows are retained for 24 hours, other sessions for seven days; at most 64 latest sessions per host.</p>
       </details>
-    </div>
-  </section>;
+  </PanelShell>;
 }
 export default function AdminFleetPanel({ token }: { token: string }) {
   const [data, setData] = useState<FleetSnapshot | null>(null);

@@ -20,7 +20,8 @@ test('loading uses named text-only fields, never controls or mixed children', ()
 });
 
 test('compact reports and fleet preserve accessible details and timestamp provenance', () => {
-  assert.match(dashboard, /<details[^>]*>[\s\S]*<summary[^>]*>[\s\S]*r\.title/);
+  // Round 6: the summary title now renders the shaped text, not the raw row.
+  assert.match(dashboard, /<details[^>]*>[\s\S]*<summary[^>]*>[\s\S]*text\.title/);
   const fleet = readFileSync('components/AdminFleetPanel.tsx', 'utf8');
   assert.match(fleet, /<summary[^>]*>Observation timestamps<\/summary>/);
   for (const label of ['Source observed', 'Backend received', 'Latest completed tool reported', 'not task progress or success']) assert.ok(fleet.includes(label));

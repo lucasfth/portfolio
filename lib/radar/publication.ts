@@ -41,6 +41,18 @@ export function isRadarEdition(value: unknown): value is RadarEdition {
   });
 }
 
+// Feed text is third-party: keep it on one line and escape it so it cannot add Markdown structure.
+function feedText(value: string): string {
+  return value.replace(/\s+/g, " ").trim()
+    .replace(/[\\`*_[\]<>#~|]/g, "\\$&")
+    .replace(/^(\d*)([-+=.)])/, "$1\\$2");
+}
+
+export function radarItemMarkdown(item: RadarItem): string {
+  const url = item.url.replace(/</g, "%3C").replace(/>/g, "%3E");
+  return `### ${feedText(item.title)}\n\n${feedText(item.summary)}\n\n${feedText(item.source)} · ${item.tag} · <${url}>`;
+}
+
 // Daily editions get a bounded grace period; receipt time is not publication freshness.
 export function radarEditionStale(generated: string, now = Date.now()): boolean {
   const timestamp = Date.parse(generated);

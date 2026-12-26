@@ -125,6 +125,7 @@ try {
     assert.match(markdown.headers.get("vary") ?? "", /accept/i);
     assert.ok(body.startsWith(`# Lucas Hanson: ${title}\n`), `${path} must serve its own Markdown`);
     if (path === "/radar") assert.ok(body.includes(live ? "https://www.example.com/a?b=1&c=2" : "temporarily unavailable"));
+    if (path === "/radar" && live) assert.ok(body.includes("### Blødt \\<radar\\>\n"), "Radar Markdown must escape feed text");
   }
   console.log("Packaged Worker: Radar and Stats are available as Markdown.");
   const before = await leaderboard();

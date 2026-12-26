@@ -99,6 +99,8 @@ function dashboard(io = {}) {
     '@/lib/admin/fetch-json-with-retry.mjs': { fetchJsonWithRetry: io.fetchJsonWithRetry ?? (async () => ({ response: { ok: false }, body: null })) },
     '@/lib/admin/dashboard-state.mjs': createRequire(import.meta.url)('../lib/admin/dashboard-state.mjs'),
     '@/components/AdminDetailDialog': () => null,
+    '@/components/AdminTabs': () => null,
+    '@/lib/admin/tabs.mjs': createRequire(import.meta.url)('../lib/admin/tabs.mjs'),
     '@/lib/admin/detail-content.mjs': createRequire(import.meta.url)('../lib/admin/detail-content.mjs'),
     '@/lib/radar/publication': createRequire(import.meta.url)('../lib/radar/publication.ts'),
   });

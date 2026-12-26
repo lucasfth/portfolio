@@ -10,6 +10,8 @@ import { ArrowUpRight, LogOut, RefreshCw } from "lucide-react";
 import { browserSupabase } from "@/lib/admin/browser";
 import AdminFleetPanel from "@/components/AdminFleetPanel";
 import AdminFinanceWorkspace from "@/components/AdminFinanceWorkspace";
+import AdminTabs from "@/components/AdminTabs";
+import { tabForHash, tabFaults } from "@/lib/admin/tabs.mjs";
 import { validFinancePayload, financeFailure, cronFailure, financeExtensions, type FinancePayload } from "@/lib/admin/finance.mjs";
 import type {
   AdminReport,
@@ -292,6 +294,29 @@ export default function AdminDashboard() {
   const [financeRefreshError, setFinanceRefreshError] = useState<string | null>(null);
   const [cron, setCron] = useState<CronPayload | null>(null);
   const [cronError, setCronError] = useState<string | null>(null);
+  // The URL hash is the source of truth for the active tab; state only
+  // caches the read so server and first client render agree (both empty).
+  const [hash, setHash] = useState("");
+
+  // Read location in an effect only; tolerate harnesses without window.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const read = () => setHash(window.location?.hash ?? "");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const activeTab = tabForHash(hash);
+
+  // Once the owning tab is visible, scroll an #admin-* target into view.
+  // Depends on the hash and on whether the signed-in view is showing.
+  useEffect(() => {
+    if (phase !== "auth" || typeof document === "undefined") return;
+    if (!/^#admin-/.test(hash)) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target || target.closest("[hidden]")) return;
+    target.scrollIntoView({ block: "start" });
+  }, [hash, phase]);
 
   const hasSession = Boolean(session);
 
@@ -623,7 +648,7 @@ export default function AdminDashboard() {
 
   const cells: BoardCell[] = [
     { code: "Finance", href: "#admin-finance", state: financeError || financeRefreshError ? "error" : finance ? "ok" : "loading", value: finance ? finance.total.toLocaleString("en-GB", { style: "currency", currency: finance.currency, maximumFractionDigits: 0 }) : financeError ? "unavailable" : "syncing", sub: "partial assets, not net worth" },
-    { code: "Cron", href: "#admin-cron", state: cronError || failedCron ? "error" : cron ? "ok" : "loading", value: cron ? `${failedCron} failed jobs` : cronError ? "unavailable" : "syncing", sub: cron ? `source ${fmtTime(cron.generatedAt)}` : "scheduler status" },
+    { code: "Cron", href: "#admin-cron", state: cronError || failedCron ? "error" : cron ? "ok" : "loading", value: cron ? `${failedCron} failed ${failedCron === 1 ? "job" : "jobs"}` : cronError ? "unavailable" : "syncing", sub: cron ? `source ${fmtTime(cron.generatedAt)}` : "scheduler status" },
     {
       code: "Radar", href: "#admin-radar",
       state: rs,
@@ -662,6 +687,15 @@ export default function AdminDashboard() {
       sub: os === "ok" ? `${tonight.length} reports` : "",
     },
   ];
+  // Per-tab fault aggregation from the same cell array rendered by Board.
+  const tabFaultsMap = tabFaults(cells);
+  const tabLines: Record<string, string> = {
+    today: cells.find(c => c.code === "Weather")?.value ?? "",
+    money: cells.find(c => c.code === "Finance")?.value ?? "",
+    work: cells.find(c => c.code === "GitHub")?.value ?? "",
+    radar: cells.find(c => c.code === "Radar")?.value ?? "",
+    system: cells.find(c => c.code === "Cron")?.value ?? "",
+  };
 
   return (
     <div className="admin-dashboard mx-auto w-full max-w-[1600px] px-4 pb-24 pt-32 sm:px-6 sm:pt-40">
@@ -698,11 +732,21 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      <div className="admin-shell">
+      <AdminTabs active={activeTab} lines={tabLines} faults={tabFaultsMap} />
+      <div className="admin-content">
+      <div hidden={activeTab !== "money"}>
       <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts…" : "Sync accounts"}</button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
-      <div className="mb-5"><p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Sections · source health and shortcuts</p><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></div>
-      <div className="admin-columns">
-        <div className="admin-main">
+      </div>
+      <div hidden={activeTab !== "today"}>
+      <details open className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
+      </div>
+      <div className="admin-columns" data-tab={activeTab}>
+        <div className="admin-main" hidden={!(["today", "work", "radar"] as string[]).includes(activeTab)}>
+          <div hidden={activeTab !== "work"}>
           {session?.access_token ? <AdminFleetPanel key={session.user.id} token={session.access_token} /> : null}
+          </div>
+        <div hidden={activeTab !== "work"}>
         <Panel
           eyebrow="GitHub"
           loadingFields={["Loading personal repositories","Waiting for pull requests and coverage"]}
@@ -717,7 +761,9 @@ export default function AdminDashboard() {
             <AdminGithub payload={github} />
           ) : null}
         </Panel>
+        </div>
 
+        <div hidden={activeTab !== "today"}>
         <Panel
           eyebrow="Overnight"
           loadingFields={["Loading overnight reports","Waiting for report summaries"]}
@@ -761,6 +807,8 @@ export default function AdminDashboard() {
             </div>
           )}
         </Panel>
+        </div>
+        <div hidden={activeTab !== "radar"}>
         <Panel
           eyebrow="Radar"
           loadingFields={["Loading daily signal titles","Waiting for source and update time"]}
@@ -810,9 +858,10 @@ export default function AdminDashboard() {
             Open the full radar <ArrowUpRight size={14} />
           </a>
         </Panel>
-
         </div>
-        <div className="admin-context">
+        </div>
+        <div className="admin-context" hidden={!(["today", "money"] as string[]).includes(activeTab)}>
+        <div hidden={activeTab !== "money"}>
         <Panel
           eyebrow="Market"
           loadingFields={["Loading watchlist quotes","Waiting for prices and daily changes"]}
@@ -847,7 +896,9 @@ export default function AdminDashboard() {
           {stocks?.status === "ok" && !stocks.stocks.length ? <p className="text-sm text-muted-foreground">No watchlist quotes available.</p> : null}
           {stocks && stocks.stocks.length > 6 ? <button type="button" onClick={() => setShowAll(v => !v)} className={`${MONO} mt-3 text-[10px] text-muted-foreground underline`}>{showAll ? "Show fewer" : `Show all ${stocks.stocks.length} symbols`}</button> : null}
         </Panel>
+        </div>
 
+        <div hidden={activeTab !== "today"}>
         <Panel
           eyebrow="Env"
           loadingFields={["Loading Copenhagen conditions","Waiting for temperature and wind"]}
@@ -870,9 +921,11 @@ export default function AdminDashboard() {
             </>
           ) : null}
         </Panel>
-
         </div>
-        <div className="admin-schedule"><CronSidebar data={cron} error={cronError} openDetail={openDetail} /></div>
+        </div>
+        <div className="admin-schedule" hidden={activeTab !== "system"}><CronSidebar data={cron} error={cronError} openDetail={openDetail} /></div>
+      </div>
+      </div>
       </div>
 
       <p

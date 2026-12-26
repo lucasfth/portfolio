@@ -98,6 +98,28 @@ function changeCell(pct: number) {
   );
 }
 
+// One shared definition of job status handling: known statuses, failed and
+// unknown detection, and the counts the Cron tile shows. Matching stays
+// case-insensitive; an enabled job literally "unknown" with no lastRun has
+// simply not run yet and is never counted.
+const KNOWN_JOB_STATUSES = ["ok", "success", "succeeded", "idle", "paused", "disabled", "running", "overdue", "error", "failed", "failure"];
+const failedJob = (status: string) => ["error", "failed", "failure"].includes(status.toLowerCase());
+function cronHealth(jobs: CronJob[] | undefined | null) {
+  const enabled = (jobs ?? []).filter(job => job.enabled);
+  const failed = enabled.filter(job => failedJob(job.status)).length;
+  const unknown = enabled.filter(job => !failedJob(job.status) && !KNOWN_JOB_STATUSES.includes(job.status.toLowerCase()) && (job.status.toLowerCase() !== "unknown" || job.lastRun)).length;
+  return { failed, unknown };
+}
+// The Overview "Cron" tile text and state, shared by the board literal and
+// tests. Unknown counts append " · N unknown"; failed wording is unchanged.
+// State is error on a fetch error, a failed job or a counted unknown job;
+// loading only while no data and no error exists.
+function cronCellText(failed: number, unknown: number) {
+  return `${failed} failed ${failed === 1 ? "job" : "jobs"}${unknown ? ` · ${unknown} unknown` : ""}`;
+}
+function cronCellState(cronError: string | null, failed: number, unknown: number, hasData: boolean): ModuleState {
+  return cronError || failed || unknown ? "error" : hasData ? "ok" : "loading";
+}
 function statusState(data: { status: string } | null): ModuleState {
   if (data === null) return "loading";
   return data.status === "ok" ? "ok" : "error";
@@ -237,12 +259,13 @@ function CronSidebar({ data, error, openDetail }: { data: CronPayload | null; er
       <div className="mt-3 space-y-3">{visible.map(job => {
         const overdue = job.enabled && job.nextRun && new Date(job.nextRun).getTime() < Date.now() && job.status !== "running";
         const running = job.status.toLowerCase() === "running";
-        const failed = ["error", "failed", "failure"].includes(job.status.toLowerCase());
         const status = job.status.toLowerCase();
-        const unknown = !["ok","success","succeeded","idle","paused","disabled","running","overdue","error","failed","failure"].includes(status);
-        // A value of "unknown" gets its own wording; any other unrecognised
-        // value stays "UNKNOWN · <value>" so the raw value is still visible.
-        const label = !job.enabled ? "PAUSED" : running ? "RUNNING" : failed ? "FAILED" : overdue ? "OVERDUE" : unknown ? (status === "unknown" ? "STATUS UNKNOWN" : `UNKNOWN · ${job.status}`) : job.status.toUpperCase();
+        const failed = failedJob(status);
+        const unknown = !KNOWN_JOB_STATUSES.includes(status);
+        // An enabled job literally "unknown" that has never run has simply
+        // not run yet; any other unrecognised value stays "UNKNOWN · <value>"
+        // so the raw value is still visible.
+        const label = !job.enabled ? "PAUSED" : running ? "RUNNING" : failed ? "FAILED" : overdue ? "OVERDUE" : unknown ? (status === "unknown" && !job.lastRun ? "NOT RUN YET" : status === "unknown" ? "STATUS UNKNOWN" : `UNKNOWN · ${job.status}`) : job.status.toUpperCase();
         return <div key={job.id} className="border-b border-border pb-3 last:border-0"><button type="button" data-dialog-focusable onClick={event => openDetail(scheduledJobDetail(job, [...(data?.limitations ?? []), ...(error ? [`Refresh unavailable (${error}); showing last available data.`] : [])]), event.currentTarget)} className="block w-full text-left hover:bg-foreground/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><span className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 text-sm [overflow-wrap:anywhere]">{job.name}</span><span className={`${MONO} text-[10px] text-foreground`}>{label}</span></span><span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{job.kind} · {job.nextRun ? `next ${fmtTime(job.nextRun)}` : "next unknown"}</span>{job.lastRun ? <span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>Last run {fmtTime(job.lastRun)}</span> : null}<span className="mt-2 block text-xs text-foreground/80">{job.summary}</span></button>{job.reference ? <button type="button" data-dialog-focusable onClick={() => void copy(job.reference!)} className={`${MONO} mt-2 block max-w-full break-all text-left text-[10px] text-muted-foreground underline`}>{copied === job.reference ? "Copied" : copied === "unavailable" ? "Clipboard unavailable" : `${job.referenceType ?? "reference"}: ${job.reference}`}</button> : null}</div>;
       })}</div>
       {data.limitations.length ? <ul className={`${MONO} mt-3 space-y-1 text-[10px] text-muted-foreground`}>{data.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul> : null}
@@ -701,11 +724,11 @@ export default function AdminDashboard() {
   const topMover = stocksList.length
     ? stocksList.reduce((a, b) => (Math.abs(b.changePct) >= Math.abs(a.changePct) ? b : a))
     : null;
-  const failedCron = cron?.jobs.filter(job => job.enabled && ["error", "failed", "failure"].includes(job.status.toLowerCase())).length ?? 0;
+  const { failed: failedCron, unknown: unknownCron } = cronHealth(cron?.jobs);
 
   const cells: BoardCell[] = [
     { code: "Finance", href: "#admin-finance", state: financeError || financeRefreshError ? "error" : finance ? "ok" : "loading", value: finance ? finance.total.toLocaleString("en-GB", { style: "currency", currency: finance.currency, maximumFractionDigits: 0 }) : financeError ? "unavailable" : "syncing", sub: "partial assets, not net worth" },
-    { code: "Cron", href: "#admin-cron", state: cronError || failedCron ? "error" : cron ? "ok" : "loading", value: cron ? `${failedCron} failed ${failedCron === 1 ? "job" : "jobs"}` : cronError ? "unavailable" : "syncing", sub: cron ? `source ${fmtTime(cron.generatedAt)}` : "scheduler status" },
+    { code: "Cron", href: "#admin-cron", state: cronCellState(cronError, failedCron, unknownCron, Boolean(cron)), value: cron ? cronCellText(failedCron, unknownCron) : cronError ? "unavailable" : "syncing", sub: cron ? `source ${fmtTime(cron.generatedAt)}` : "scheduler status" },
     {
       code: "Radar", href: "#admin-radar",
       state: rs,

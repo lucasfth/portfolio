@@ -2,9 +2,9 @@ import { apiError, methodNotAllowed } from "../api-error";
 import { markdownPage } from "@/lib/agent-content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const path = new URL(request.url).searchParams.get("path") || "/";
-  const { body, status } = markdownPage(path);
+  const { body, status } = await markdownPage(path);
   const headers: Record<string, string> = {
     "Content-Type": "text/markdown; charset=utf-8", "Vary": "Accept",
     "Cache-Control": "no-store", "Link": '</llms.txt>; rel="describedby"',

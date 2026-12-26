@@ -33,14 +33,14 @@ test("item 2: the Calendar board cell counts lines, and never repeats them via t
   // The panel prints the summary only when there are no non-empty string lines to repeat.
   // Round 5: both checks go through calendarText, the agreed source of printable text.
   const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
-  assert.match(panel, /calendarText\(calendar\)\.map\(/);
+  assert.match(panel, /<AgendaList lines=\{calendarText\(calendar\)\} \/>/);
   assert.match(panel, /calendarText\(calendar\)\.length > 0/);
   // Regression: non-string lines (null, number, object) are filtered out;
   // a non-string or blank summary does not render. The panel must not crash.
   assert.doesNotMatch(panel, /rawLines/);
   assert.doesNotMatch(panel, /Array\.isArray\(/);
   // Verify the filter is applied before the map (lines are filtered, then rendered).
-  assert.match(panel, /calendarText\(calendar\)\.length > 0[\s\S]*?calendarText\(calendar\)\.map\(\(line, i\) => <p/);
+  assert.match(panel, /calendarText\(calendar\)\.length > 0[\s\S]*?<AgendaList lines=\{calendarText\(calendar\)\} \/>/);
   // The shared calendarText implementation itself does the filtering.
   assert.deepEqual(calendarText({ details: { lines: [null, 42, { a: 1 }, "", "ok"] } }), ["ok"]);
 });

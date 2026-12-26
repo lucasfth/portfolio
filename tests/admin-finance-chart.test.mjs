@@ -7,12 +7,14 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {parseHTML} from 'linkedom';
 import swc from 'next/dist/build/swc/index.js';
+import { resolveSharedAdminModule } from "./helpers/shared-admin-modules.mjs";
 
 function workspace() {
   const file=fileURLToPath(new URL('../components/AdminFinanceWorkspace.tsx',import.meta.url));
   const req=createRequire(file), mod=new Module(file); mod.filename=file;
   const state=[]; let cursor=0;
-  mod.require=name=>name==='react'?{...React,useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];}}:name==='@/lib/admin/finance.mjs'?req('../lib/admin/finance.mjs'):req(name);
+  const resolveShared = resolveSharedAdminModule(req, React, id => id === "@/lib/admin/finance.mjs" ? req("../lib/admin/finance.mjs") : undefined);
+  mod.require=name=>name==='react'?{...React,useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],next=>{state[i]=typeof next==='function'?next(state[i]):next;}];}}:name==='@/lib/admin/finance.mjs'?req('../lib/admin/finance.mjs'):name.startsWith("@/")?(resolveShared(name)??req(name)):req(name);
   mod._compile(swc.transformSync(readFileSync(file,'utf8'),{filename:file,jsc:{parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'}}).code+'\nexports.ComparisonChart=ComparisonChart;',file);
   return {render(name,props){cursor=0;return mod.exports[name](props);}};
 }

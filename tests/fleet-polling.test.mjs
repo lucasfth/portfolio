@@ -51,7 +51,7 @@ function component(name, overrides = {}) {
     if (name === '@/components/AdminFinanceWorkspace') {
       const file = fileURLToPath(new URL('../components/AdminFinanceWorkspace.tsx', import.meta.url));
       const child = new Module(file); child.filename = file;
-      child.require = dependency => dependency === '@/lib/admin/finance.mjs' ? nativeRequire('../lib/admin/finance.mjs') : nativeRequire(dependency);
+      child.require = dependency => dependency === '@/lib/admin/finance.mjs' ? nativeRequire('../lib/admin/finance.mjs') : dependency.startsWith('@/') ? (resolveSharedAdminModule(nativeRequire, react)(dependency) ?? nativeRequire(dependency)) : nativeRequire(dependency);
       child._compile(swc.transformSync(readFileSync(file, 'utf8'), { filename:file, jsc:{parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}},module:{type:'commonjs'} }).code, file);
       return child.exports;
     }

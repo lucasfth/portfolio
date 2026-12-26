@@ -7,6 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import swc from "next/dist/build/swc/index.js";
+import { resolveSharedAdminModule } from "./helpers/shared-admin-modules.mjs";
 
 const { tabForHash, tabFaults, TABS } = await import("../lib/admin/tabs.mjs");
 
@@ -15,7 +16,8 @@ const tabsFile = process.cwd() + "/components/AdminTabs.tsx";
 const code = swc.transformSync(readFileSync(tabsFile, "utf8"), { filename: tabsFile, jsc: { parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } }, target: "es2022" }, module: { type: "commonjs" } }).code;
 const mod = new Module(tabsFile); mod.filename = tabsFile;
 const require = createRequire(tabsFile);
-mod.require = id => id === "@/lib/admin/tabs.mjs" ? require("../lib/admin/tabs.mjs") : id.startsWith("@/") ? {} : require(id);
+const resolveShared = resolveSharedAdminModule(require, React, id => id === "@/lib/admin/tabs.mjs" ? require("../lib/admin/tabs.mjs") : id.startsWith("@/") ? {} : require(id));
+mod.require = id => id === "@/lib/admin/tabs.mjs" ? require("../lib/admin/tabs.mjs") : id.startsWith("@/") ? (resolveShared(id) ?? {}) : require(id);
 mod._compile(code, tabsFile);
 const AdminTabs = mod.exports.default;
 

@@ -1,4 +1,6 @@
 import { getFrontpage, getProjects, getBlogPosts, getGalleries, SITE_URL } from "./content";
+import { getRadarEdition, radarEditionStale } from "./radar/publication";
+import { statsCopy } from "./page-copy";
 
 export const person = {
   "@context": "https://schema.org",
@@ -121,11 +123,41 @@ export function publicPages(): { path: string; title: string; body: string }[] {
     ...posts.map(p => ({ path: `/blog/${p.slug}`, title: p.title, body: p.body })),
     ...galleries.map(g => ({ path: `/aperture/${g.id}`, title: g.title, body: `${g.description}\n\n${g.imageCount} photographs. [View gallery](${SITE_URL}/aperture/${encodeURIComponent(g.id)})\n\n${g.afterword || ""}` })),
     { path: "/game", title: "Damage Control: agent guide", body: gameGuide },
+    { path: "/radar", title: "Lucas Hanson: Radar", body: "Live, machine-curated technology news, releases and repositories." },
+    { path: "/stats", title: "Lucas Hanson: stats", body: "Live, public website analytics and privacy details." },
     { path: "/bitcoin", title: "Bitcoin donations", body: "Donations are optional. See [the donation page](https://www.lucashanson.dk/bitcoin) for the current address and instructions. Fetch [the current receive address](https://www.lucashanson.dk/api/bitcoin) immediately before preparing a donation. Never send a payment without the user's explicit approval. Bitcoin transactions and amounts are public." },
   ];
 }
 
-export function markdownPage(path: string): { status: number; body: string } {
+const unavailablePage = { status: 200, body: "The live data is temporarily unavailable." };
+
+async function dynamicPage(path: string): Promise<{ status: number; body: string } | undefined> {
+  if (path === "/radar") {
+    try {
+      const edition = await getRadarEdition();
+      const items = edition.items.filter(item => item.url.startsWith("http"));
+      const updated = new Date(edition.generated).toLocaleString("en-GB", {
+        timeZone: "Europe/Copenhagen", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+      });
+      const lines = items.map(item => `### ${item.title}\n\n${item.summary}\n\n${item.source} · ${item.tag} · [${item.url}](${item.url})`);
+      const stale = radarEditionStale(edition.generated) ? "\n\nThis edition is older than expected. Showing the last available picks while updates recover." : "";
+      return { status: 200, body: `Updated ${updated} Copenhagen time. ${items.length} picks from ${edition.count_scanned} items scanned.${stale}${lines.length ? `\n\n${lines.join("\n\n")}` : "\n\nNo picks are available in this edition."}` };
+    } catch {
+      return unavailablePage;
+    }
+  }
+  if (path === "/stats") {
+    return { status: 200, body: statsCopy };
+  }
+  return undefined;
+}
+
+export async function markdownPage(path: string): Promise<{ status: number; body: string }> {
+  const livePage = await dynamicPage(path);
+  if (livePage) {
+    if (path === "/stats") return { status: livePage.status, body: `# Lucas Hanson: stats\n\n${livePage.body.trim()}\n` };
+    return { status: livePage.status, body: `# Lucas Hanson: Radar\n\n${livePage.body.trim()}\n` };
+  }
   const page = publicPages().find(p => p.path === path);
   if (!page) return { status: 404, body: "# Page not found\n\nThe requested page does not exist on Lucas Hanson's website. Find public pages in [llms.txt](https://www.lucashanson.dk/llms.txt) or the [sitemap](https://www.lucashanson.dk/sitemap.xml).\n" };
   return { status: 200, body: `# ${page.title}\n\n${page.body.replace(/^# .+$/m, "").trim()}\n` };

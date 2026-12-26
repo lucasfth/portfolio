@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         result = { content: [{ type: "text", text: JSON.stringify(publicPages().map(({ path, title }) => ({ path, title }))) }] };
       } else if (name === "read_page") {
         if (typeof args.path !== "string" || args.path.length > 300 || !args.path.startsWith("/") || args.path.startsWith("//") || Object.keys(args).some(k => k !== "path")) return error(-32602, "Provide a local public page path", 200, message.id);
-        const page = markdownPage(args.path);
+        const page = await markdownPage(args.path);
         result = { content: [{ type: "text", text: page.body }], isError: page.status !== 200 };
       } else return error(-32602, "Unknown tool", 200, message.id);
       break;

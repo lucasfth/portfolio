@@ -117,6 +117,16 @@ try {
   if (live) assert.ok(radarHtml.includes('<h3 class="text-lg font-medium tracking-tight">Blødt &lt;radar&gt;</h3>'), "Radar items must be escaped and rendered");
   if (live) assert.ok(radarHtml.includes('href="https://www.example.com/a?b=1&amp;c=2"'));
   console.log(`Packaged Worker: Radar rendered by Blood WebAssembly (${live ? "live edition" : "unavailable state"}).`);
+  for (const [path, title] of [["/radar", "Radar"], ["/stats", "stats"]]) {
+    const markdown = await worker.dispatchFetch(`https://www.lucashanson.dk${path}`, { headers: { accept: "text/markdown" } });
+    const body = await markdown.text();
+    assert.equal(markdown.status, 200, `${path} must be available as Markdown`);
+    assert.match(markdown.headers.get("content-type") ?? "", /^text\/markdown\b/);
+    assert.match(markdown.headers.get("vary") ?? "", /accept/i);
+    assert.ok(body.startsWith(`# Lucas Hanson: ${title}\n`), `${path} must serve its own Markdown`);
+    if (path === "/radar") assert.ok(body.includes(live ? "https://www.example.com/a?b=1&c=2" : "temporarily unavailable"));
+  }
+  console.log("Packaged Worker: Radar and Stats are available as Markdown.");
   const before = await leaderboard();
   assert.deepEqual(before.scores, []);
   scores = [{ normalized_nickname: "fixture player", display_nickname: "Fixture Player", level: 20, elapsed_ms: 12345, created_at: "2026-11-28T12:00:00Z" }];

@@ -19,7 +19,7 @@ test('Accept quality negotiation',()=>{
 });
 const base=process.env.TEST_BASE_URL;
 test('public endpoints and MCP', {skip:!base},async()=>{
- for(const path of ['/','/about','/contact','/privacy','/developers','/projects','/blog','/aperture','/bitcoin','/game','/missing-test','/blog/missing-test']) {
+ for(const path of ['/','/about','/contact','/privacy','/developers','/projects','/blog','/aperture','/bitcoin','/game','/radar','/stats','/missing-test','/blog/missing-test']) {
   for(const accept of ['text/markdown','text/html']) {
    const r=await fetch(base+path,{headers:{accept}}), body=await r.text();
    assert.equal(r.status,path.includes('missing-test')?404:200,path);
@@ -34,7 +34,12 @@ test('public endpoints and MCP', {skip:!base},async()=>{
    }
   }
  }
- for(const path of ['/index.md','/about.md','/llms.txt','/robots.txt','/sitemap.xml','/api/search']) assert.equal((await fetch(base+path)).status,200,path);
+ for(const path of ['/index.md','/about.md','/radar.md','/stats.md','/llms.txt','/robots.txt','/sitemap.xml','/api/search']) assert.equal((await fetch(base+path)).status,200,path);
+ for (const path of ['/radar','/stats']) {
+  const r=await fetch(base+path,{headers:{Accept:'text/markdown'}}), body=await r.text();
+  assert.match(body,/^# Lucas Hanson: (Radar|stats)$/m);
+  assert.doesNotMatch(body,/^# Page not found/m);
+ }
  for(const id of ["nature","snow","uni","urban"]) { const r=await fetch(base+"/api/gallery-preview?id="+id);assert.equal(r.status,200);assert.ok((await r.json()).length>=3); }
  assert.equal((await fetch(base+"/api/gallery-preview?id=../private")).status,404);
  for(const path of ["/about","/contact","/privacy"]) { const html=await(await fetch(base+path)).text();assert.ok(contentText(html).length>=500); }

@@ -21,12 +21,15 @@ import type {
   WeatherPayload,
 } from "@/lib/admin/types";
 import AdminField from "@/components/AdminField";
+import AdminPackages from "@/components/AdminPackages";
 import AdminGithub from "@/components/AdminGithub";
 import { fetchJsonWithRetry } from "@/lib/admin/fetch-json-with-retry.mjs";
 import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, reportReadResult, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
 import { radarEditionStale } from "@/lib/radar/publication";
+import { overnightReports, todaysCalendar, calendarFetchTime, calendarCellLabel, calendarTitleText, reportCountText, nightLabel } from "@/lib/admin/reports.mjs";
+import { latestPackages, packagesStale, packagesBoardValue, packagesBoardSub, packagesCadence } from "@/lib/admin/packages.mjs";
 
 type SessionShape = {
   access_token: string;
@@ -65,6 +68,16 @@ function cphDate(): string {
     day: "numeric",
     month: "short",
   });
+}
+
+// ISO Copenhagen calendar day, used to compare against a report's night.
+function cphIsoDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Copenhagen",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 function fmtTime(iso: string): string {
@@ -225,8 +238,11 @@ function CronSidebar({ data, error, openDetail }: { data: CronPayload | null; er
         const overdue = job.enabled && job.nextRun && new Date(job.nextRun).getTime() < Date.now() && job.status !== "running";
         const running = job.status.toLowerCase() === "running";
         const failed = ["error", "failed", "failure"].includes(job.status.toLowerCase());
-        const unknown = !["ok","success","succeeded","idle","paused","disabled","running","overdue","error","failed","failure"].includes(job.status.toLowerCase());
-        const label = !job.enabled ? "PAUSED" : running ? "RUNNING" : failed ? "FAILED" : overdue ? "OVERDUE" : unknown ? `UNKNOWN · ${job.status}` : job.status.toUpperCase();
+        const status = job.status.toLowerCase();
+        const unknown = !["ok","success","succeeded","idle","paused","disabled","running","overdue","error","failed","failure"].includes(status);
+        // A value of "unknown" gets its own wording; any other unrecognised
+        // value stays "UNKNOWN · <value>" so the raw value is still visible.
+        const label = !job.enabled ? "PAUSED" : running ? "RUNNING" : failed ? "FAILED" : overdue ? "OVERDUE" : unknown ? (status === "unknown" ? "STATUS UNKNOWN" : `UNKNOWN · ${job.status}`) : job.status.toUpperCase();
         return <div key={job.id} className="border-b border-border pb-3 last:border-0"><button type="button" data-dialog-focusable onClick={event => openDetail(scheduledJobDetail(job, [...(data?.limitations ?? []), ...(error ? [`Refresh unavailable (${error}); showing last available data.`] : [])]), event.currentTarget)} className="block w-full text-left hover:bg-foreground/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><span className="flex flex-wrap items-start justify-between gap-2"><span className="min-w-0 text-sm [overflow-wrap:anywhere]">{job.name}</span><span className={`${MONO} text-[10px] text-foreground`}>{label}</span></span><span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{job.kind} · {job.nextRun ? `next ${fmtTime(job.nextRun)}` : "next unknown"}</span>{job.lastRun ? <span className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>Last run {fmtTime(job.lastRun)}</span> : null}<span className="mt-2 block text-xs text-foreground/80">{job.summary}</span></button>{job.reference ? <button type="button" data-dialog-focusable onClick={() => void copy(job.reference!)} className={`${MONO} mt-2 block max-w-full break-all text-left text-[10px] text-muted-foreground underline`}>{copied === job.reference ? "Copied" : copied === "unavailable" ? "Clipboard unavailable" : `${job.referenceType ?? "reference"}: ${job.reference}`}</button> : null}</div>;
       })}</div>
       {data.limitations.length ? <ul className={`${MONO} mt-3 space-y-1 text-[10px] text-muted-foreground`}>{data.limitations.map((x,i)=><li key={i}>{x}</li>)}</ul> : null}
@@ -614,21 +630,57 @@ export default function AdminDashboard() {
   }
 
   // Authed view.
+  // Packages and calendar have panels of their own, so Overnight shows neither.
   const reportKinds: { kind: string; label: string }[] = [
     { kind: "tasks", label: "Tasks done overnight" },
     { kind: "vault", label: "Vault maintenance" },
     { kind: "research", label: "Research and drafts" },
-    { kind: "calendar", label: "Calendar today" },
     { kind: "news", label: "News" },
     { kind: "weather", label: "Weather" },
     { kind: "stocks", label: "Stocks at close" },
   ];
+  const { latestNight, tonight } = overnightReports(reports);
+  // One night only: counting tonight while listing every loaded night would
+  // disagree with itself.
   const reportsByKind = new Map<string, AdminReport[]>();
-  for (const r of reports ?? []) {
+  for (const r of tonight) {
     reportsByKind.set(r.kind, [...(reportsByKind.get(r.kind) ?? []), r]);
   }
-  const latestNight = (reports ?? [])[0]?.night;
-  const tonight = (reports ?? []).filter((r) => !latestNight || r.night === latestNight);
+  const packages = latestPackages(reports);
+  const packagesStalled = packages ? packagesStale(packages.generatedAt) : false;
+  // Reports have loaded when reports is a non-null array. No packages row
+  // after that is an ordinary empty state, not a fault and not a spinner.
+  const reportsLoaded = Array.isArray(reports);
+  const packagesSources = packages
+    ? Object.entries(packages.sources).filter(([, state]) => state !== "ok").map(([name]) => name)
+    : [];
+  // A source the scan could not reach is a fault, so the board must not read
+  // healthy while the panel says the data is missing.
+  const packagesSourceFault = packagesSources.length > 0;
+  const ps: ModuleState = reportsError
+    ? "error"
+    : packagesStalled || packagesSourceFault ? "error"
+      : packages || reportsLoaded ? "ok"
+        : "loading";
+  // Board wording: the value keeps the counts and zero parts are left out;
+  // staleness and source faults belong to the sub-label.
+  const packagesReady = packages ? packages.parcels.filter(p => p.status === "ready").length : 0;
+  // "On the way" counts only in_transit parcels; an announced parcel is one
+  // the carrier does not have yet, so it never rides in the on-the-way count.
+  const packagesOnTheWay = packages ? packages.parcels.filter(p => p.status === "in_transit").length : 0;
+  const packagesAnnounced = packages ? packages.parcels.filter(p => p.status === "announced").length : 0;
+  const packagesCell = packages
+    ? packagesBoardValue({ ready: packagesReady, onTheWay: packagesOnTheWay, announced: packagesAnnounced })
+    : reportsError ? "overnight reports unavailable"
+      : packagesStalled ? "data older than expected"
+        : packagesSourceFault ? "source unavailable"
+          : "not reported yet";
+  const calendar = todaysCalendar(reports, cphIsoDate());
+  // The calendar fetch time is the row's own validated created_at; a row
+  // that only carries details.generatedAt proves nothing about when it was
+  // fetched, and the value is named rather than invented.
+  const calendarFetchedAt = calendarFetchTime(calendar);
+  const cs: ModuleState = reportsError ? "error" : calendar || reportsLoaded ? "ok" : "loading";
 
   const expiredWeather = Boolean(weather) && weatherExpired(weather);
   const ws = weatherRefreshError || expiredWeather ? "error" : statusState(weather);
@@ -643,7 +695,6 @@ export default function AdminDashboard() {
   const topMover = stocksList.length
     ? stocksList.reduce((a, b) => (Math.abs(b.changePct) >= Math.abs(a.changePct) ? b : a))
     : null;
-  const nightLabel = latestNight ? latestNight.slice(5).split("-").reverse().join(" ") : null;
   const failedCron = cron?.jobs.filter(job => job.enabled && ["error", "failed", "failure"].includes(job.status.toLowerCase())).length ?? 0;
 
   const cells: BoardCell[] = [
@@ -681,10 +732,24 @@ export default function AdminDashboard() {
       sub: "github, current open PRs",
     },
     {
+      code: "Packages", href: "#admin-packages",
+      // A missing row is a ready state; staleness, a failed read or an
+      // unavailable source faults.
+      state: ps,
+      value: packagesCell,
+      sub: packagesBoardSub({ stale: packagesStalled, sources: packagesSources }),
+    },
+    {
+      code: "Calendar", href: "#admin-calendar",
+      state: cs,
+      value: reportsError ? "overnight reports unavailable" : calendar ? calendarCellLabel(calendar) : "not reported yet",
+      sub: "calendar, today",
+    },
+    {
       code: "Overnight", href: "#admin-overnight",
       state: os,
-      value: reports === null ? (reportsError ? "unavailable" : "syncing") : `${tonight.length} reports`,
-      sub: os === "ok" ? `${tonight.length} reports` : "",
+      value: reports === null ? (reportsError ? "unavailable" : "syncing") : reportCountText(tonight.length),
+      sub: reports !== null && latestNight ? `night of ${nightLabel(latestNight)}` : "",
     },
   ];
   // Per-tab fault aggregation from the same cell array rendered by Board.
@@ -765,12 +830,70 @@ export default function AdminDashboard() {
 
         <div hidden={activeTab !== "today"}>
         <Panel
+          eyebrow="Packages"
+          loadingFields={["Loading parcels", `Waiting for the scan (${packagesCadence})`]}
+          title="Your parcels"
+          state={ps}
+          error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : undefined}
+          meta={
+            packages
+              ? `${packages.parcels.length} ${packages.parcels.length === 1 ? "parcel" : "parcels"} · checked ${new Date(packages.generatedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`
+              : reportsError ? "--" : `Waiting for the scan (${packagesCadence})`
+          }
+          loading={refreshing && !packages && !reportsLoaded}
+          ready={packages !== null}
+        >
+          {packages ? (
+            <AdminPackages report={packages} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}
+            </p>
+          )}
+        </Panel>
+
+        <Panel
+          eyebrow="Calendar"
+          loadingFields={["Loading today's calendar","Waiting for the calendar report"]}
+          title="Today's events"
+          state={cs}
+          // A failed refresh keeps the previous rows visible; the warning
+          // rides on them instead of replacing them.
+          error={reportsError && calendar ? "Calendar refresh is unavailable: the overnight reports could not be read." : undefined}
+          meta={calendarFetchedAt
+            ? `fetched ${new Date(calendarFetchedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`
+            : calendar ? "fetch time unavailable" : "--"}
+          loading={refreshing && !calendar && !reportsLoaded}
+          ready={calendar !== null}
+        >
+          {calendar ? (
+            <div className="space-y-3">
+              {calendarTitleText(calendar) ? <p className="text-sm font-medium">{calendarTitleText(calendar)}</p> : null}
+              {Array.isArray((calendar.details as { lines?: unknown } | null)?.lines)
+                ? (calendar.details as { lines: string[] }).lines.map((line, i) => (
+                  <p key={`${line}-${i}`} className="block text-sm text-foreground/80">{line}</p>
+                ))
+                : null}
+          {/* The summary repeats the lines only when there are none to
+              repeat, otherwise the panel would say the same thing twice. */}
+          {(() => {
+            const lines = (calendar.details as { lines?: unknown } | null)?.lines;
+            const hasLines = Array.isArray(lines) && lines.length > 0;
+            return calendar.summary && !hasLines ? <p className="block text-sm text-foreground/80">{calendar.summary}</p> : null;
+          })()}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No calendar report for today</p>
+          )}
+        </Panel>
+
+        <Panel
           eyebrow="Overnight"
           loadingFields={["Loading overnight reports","Waiting for report summaries"]}
-          title={latestNight ? `Night of ${nightLabel}` : "No reports yet"}
+          title={latestNight ? `Night of ${nightLabel(latestNight)}` : "No reports yet"}
           state={os}
           error={reportsError}
-          meta={reports === null ? null : `${tonight.length} reports tonight`}
+          meta={reports === null ? null : `${reportCountText(tonight.length)} tonight`}
           ready={reports !== null}
         >
           {tonight.length === 0 ? (

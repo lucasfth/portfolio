@@ -8,7 +8,11 @@ import swc from 'next/dist/build/swc/index.js';
 function sources(githubModule) {
   const file=fileURLToPath(new URL('../lib/admin/sources.ts',import.meta.url));
   const req=createRequire(file),mod=new Module(file);mod.filename=file;
-  mod.require=id=>id==='server-only'?{}:id==='./github.mjs'&&githubModule?githubModule:id.startsWith('@/')?{}:req(id);
+  // Supply the real lib/runtime-env; stubbing it as {} makes runtimeEnv
+  // undefined, which reads as a sources bug rather than a harness bug.
+  const runtimeEnvFile=fileURLToPath(new URL('../lib/runtime-env.ts',import.meta.url)),runtimeEnvModule=new Module(runtimeEnvFile);runtimeEnvModule.filename=runtimeEnvFile;
+  runtimeEnvModule._compile(swc.transformSync(readFileSync(runtimeEnvFile,'utf8'),{filename:runtimeEnvFile,jsc:{parser:{syntax:'typescript'}},module:{type:'commonjs'}}).code,runtimeEnvFile);
+  mod.require=id=>id==='server-only'?{}:id==='@/lib/runtime-env'?runtimeEnvModule.exports:id==='./github.mjs'&&githubModule?githubModule:id.startsWith('@/')?{}:req(id);
   mod._compile(swc.transformSync(readFileSync(file,'utf8'),{filename:file,jsc:{parser:{syntax:'typescript'}},module:{type:'commonjs'}}).code,file);
   return mod.exports;
 }
@@ -52,5 +56,8 @@ test('shipping source binds personal env mode without accessing or supplying tok
   let selection;const source=sources({createGithubCache:fn=>fn,collectGithub:async options=>{selection=options.scope;return {status:'ok'};}});
   await source.fetchGithub();
   assert.equal(selection,process.env.GITHUB_ADMIN_SCOPE==='personal'?'personal':'all');
-  assert.match(readFileSync(new URL('../lib/admin/sources.ts',import.meta.url),'utf8'),/scope: process\.env\.GITHUB_ADMIN_SCOPE === "personal"/);
+  // The source reads the variable through runtimeEnv rather than touching
+  // process.env directly; same binding, no value supplied or inspected here.
+  assert.match(readFileSync(new URL('../lib/admin/sources.ts',import.meta.url),'utf8'),/scope: runtimeEnv\("GITHUB_ADMIN_SCOPE"\) === "personal"/);
+  assert.doesNotMatch(readFileSync(new URL('../lib/admin/sources.ts',import.meta.url),'utf8'),/GITHUB_ADMIN_SCOPE"\] *\]|process\.env\.GITHUB_ADMIN_SCOPE/);
 });

@@ -1,0 +1,71 @@
+"use client";
+
+// Parcel list for the /admin Packages panel. Everything shown here was
+// validated by lib/admin/packages.mjs; nothing is fetched and no URL comes
+// from the report data.
+
+import { trackingUrl, parcelLine, deadlineLabel, carrierLine } from "@/lib/admin/packages.mjs";
+import type { PackageParcel, PackagesReport } from "@/lib/admin/packages.mjs";
+
+const MONO = "font-mono";
+const SOURCES = ["mail", "messages", "reminders"] as const;
+
+// Copenhagen calendar day, the reference the dashboard uses for "today".
+const cphToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+const statusLabel = (parcel: PackageParcel) =>
+  parcel.status === "ready" ? "Ready to collect" : parcel.status === "in_transit" ? "On the way" : "Announced";
+
+function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) {
+  const track = trackingUrl(parcel.carrier, parcel.tracking);
+  const name = parcel.merchant ?? parcel.carrier ?? "Parcel";
+  const deadline = deadlineLabel(parcel.pickup?.deadline ?? null, today);
+  const carrier = carrierLine(parcel.merchant, parcel.carrier);
+  return (
+    <li className="border-b border-border py-3 last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+        <span className={`${MONO} text-[10px] uppercase tracking-[0.14em] text-muted-foreground`}>{statusLabel(parcel)}</span>
+      </div>
+      <p className={`${MONO} mt-1 block text-[10px] text-muted-foreground`}>{parcelLine(parcel, today)}</p>
+      {deadline ? (
+        <p className={`mt-1 block text-xs ${deadline.urgent ? "border-l-2 border-amber-400 pl-3 font-medium text-foreground" : "text-foreground/80"}`}>
+          {deadline.text}
+        </p>
+      ) : null}
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        {track ? (
+          <a href={track} target="_blank" rel="noopener noreferrer" className={`${MONO} text-[10px] text-foreground underline`}>
+            Track
+          </a>
+        ) : null}
+        {carrier ? <span className={`${MONO} text-[10px] text-muted-foreground`}>{carrier}</span> : null}
+      </div>
+    </li>
+  );
+}
+
+export default function AdminPackages({ report }: { report: PackagesReport | null }) {
+  if (!report) return null;
+  const unavailable = SOURCES.filter((source) => report.sources[source] !== "ok");
+  const today = cphToday();
+  return (
+    <div className="space-y-3">
+      {unavailable.length > 0 ? (
+        <p role="status" className="text-sm text-foreground">
+          {unavailable.join(", ")} {unavailable.length === 1 ? "source was" : "sources were"} unavailable for this report; the rest is shown.
+        </p>
+      ) : null}
+      {report.parcels.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No parcels right now.</p>
+      ) : (
+        <ul className="list-none">
+          {report.parcels.map((parcel) => (
+            <ParcelRow key={parcel.id} parcel={parcel} today={today} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

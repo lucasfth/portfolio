@@ -1,5 +1,5 @@
 import { getFrontpage, getProjects, getBlogPosts, getGalleries, SITE_URL } from "./content";
-import { getRadarEdition, radarEditionStale } from "./radar/publication";
+import { getRadarEdition, radarEditionStale, radarItemMarkdown } from "./radar/publication";
 import { statsCopy } from "./page-copy";
 
 export const person = {
@@ -135,11 +135,11 @@ async function dynamicPage(path: string): Promise<{ status: number; body: string
   if (path === "/radar") {
     try {
       const edition = await getRadarEdition();
-      const items = edition.items.filter(item => item.url.startsWith("http"));
+      const items = edition.items;
       const updated = new Date(edition.generated).toLocaleString("en-GB", {
         timeZone: "Europe/Copenhagen", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
       });
-      const lines = items.map(item => `### ${item.title}\n\n${item.summary}\n\n${item.source} · ${item.tag} · [${item.url}](${item.url})`);
+      const lines = items.map(radarItemMarkdown);
       const stale = radarEditionStale(edition.generated) ? "\n\nThis edition is older than expected. Showing the last available picks while updates recover." : "";
       return { status: 200, body: `Updated ${updated} Copenhagen time. ${items.length} picks from ${edition.count_scanned} items scanned.${stale}${lines.length ? `\n\n${lines.join("\n\n")}` : "\n\nNo picks are available in this edition."}` };
     } catch {

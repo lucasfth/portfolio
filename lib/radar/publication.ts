@@ -18,6 +18,8 @@ type RadarItem = {
 };
 
 export type RadarEdition = { generated: string; count_scanned: number; items: RadarItem[] };
+// Python's publisher and Postgres's length() count Unicode code points, not UTF-16 units.
+const cpLength = (value: string): number => [...value].length;
 
 export function isRadarEdition(value: unknown): value is RadarEdition {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -30,13 +32,13 @@ export function isRadarEdition(value: unknown): value is RadarEdition {
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     const row = item as Record<string, unknown>;
     if (Object.keys(row).sort().join(",") !== [...ITEM_KEYS].sort().join(",")) return false;
-    return typeof row.title === "string" && row.title.length > 0 && row.title.length <= 200
-      && typeof row.url === "string" && row.url.length <= 2048 && /^https?:\/\/\S+$/.test(row.url)
-      && typeof row.source === "string" && row.source.length > 0 && row.source.length <= 200
-      && typeof row.summary === "string" && row.summary.length > 0 && row.summary.length <= 600
+    return typeof row.title === "string" && row.title.length > 0 && cpLength(row.title) <= 200
+      && typeof row.url === "string" && cpLength(row.url) <= 2048 && /^https?:\/\/\S+$/.test(row.url)
+      && typeof row.source === "string" && row.source.length > 0 && cpLength(row.source) <= 200
+      && typeof row.summary === "string" && row.summary.length > 0 && cpLength(row.summary) <= 600
       && typeof row.tag === "string" && RADAR_TAGS.has(row.tag)
       && typeof row.score === "number" && Number.isFinite(row.score) && row.score >= 0 && row.score <= 10
-      && typeof row.kind === "string" && row.kind.length > 0 && row.kind.length <= 40
+      && typeof row.kind === "string" && row.kind.length > 0 && cpLength(row.kind) <= 40
       && typeof row.ts === "number" && Number.isFinite(row.ts) && row.ts >= 0;
   });
 }

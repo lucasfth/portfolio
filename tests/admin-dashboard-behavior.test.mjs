@@ -26,7 +26,9 @@ test("dashboard refresh wiring uses one generation and aborts on refresh, signou
 });
 
 test("an older dashboard request resolving last cannot overwrite current payload", async () => {
-  assert.match(source, /if \(!requests\.current\.isCurrent\(id\)\) return false;[\s\S]*?setWeather\(previous => retainSuccessfulPayload\(previous, w\)\)/);
+  // The new pattern guards each individual apply with isCurrent(id).
+  // Verify the guard pattern exists inside the .then() callbacks.
+  assert.match(source, /if \(!requests\.current\.isCurrent\(id\)\) return;[\s\S]*?setWeather\(previous => retainSuccessfulPayload\(previous, w\)\)/);
   const requests = createRequestCoordinator();
   let payload = { status: "ok", value: "old baseline" };
   const older = requests.begin();
@@ -85,4 +87,30 @@ test("admin API route guard syntax remains a supplementary source check only", (
     assert.match(routeSource, /if \(!\(await adminUser\(req\)\)\)/);
     assert.match(routeSource, /status: 401/);
   }
+});
+
+test("GitHub call uses attempts:1 and the shared client timeout constant, other endpoints unchanged", () => {
+  // The client must use the named shared constant, not a bare literal, so the
+  // timeout comparison test in admin-github-timing.test.mjs exercises the
+  // value the dashboard actually ships.
+  assert.match(source, /path === "\/api\/admin\/weather" \? \{ attempts: 1 \} : githubOptions/);
+  assert.match(source, /const githubOptions = path === "\/api\/admin\/github" \? \{ attempts: 1, timeoutMs: GITHUB_CLIENT_TIMEOUT_MS \} : undefined;/);
+});
+
+test("loadAll applies each result individually guarded by isCurrent(id)", () => {
+  // Each of weather/stocks/github/radar is applied individually through the
+  // extracted pure helper, guarded by requests.current.isCurrent(id), not a
+  // batch Promise.all + batch apply.
+  assert.match(source, /const applyWeather = api\("\/api\/admin\/weather", signal\)\.then\(applyCurrentResult\(requests\.current, id,/);
+  assert.match(source, /const applyStocks = api\("\/api\/admin\/stocks", signal\)\.then\(applyCurrentResult\(requests\.current, id,/);
+  assert.match(source, /const applyGithub = api\("\/api\/admin\/github", signal\)\.then\(applyCurrentResult\(requests\.current, id,/);
+  assert.match(source, /const applyRadar = api\("\/api\/admin\/radar", signal\)\.then\(applyCurrentResult\(requests\.current, id,/);
+});
+
+test("loadAll still awaits all four applies and privateReads before reports read", () => {
+  // Verify that the four individual applies are still awaited together,
+  // and that privateReads is also awaited, before the reports read.
+  // This test should PASS before and after the change.
+  assert.match(source, /await Promise\.all\(\[applyWeather, applyStocks, applyGithub, applyRadar\]\)/);
+  assert.match(source, /await privateReads/);
 });

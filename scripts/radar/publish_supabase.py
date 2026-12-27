@@ -35,10 +35,12 @@ def publish_edition(edition: dict) -> None:
 
 
 def publish_selected_edition(edition: dict) -> bool:
-    """Publish only when Supabase-backed publication is explicitly selected."""
-    source = os.environ.get("RADAR_PUBLICATION_SOURCE", "github")
-    if source == "github":
-        return False
+    """Publish the edition through the Supabase-backed publication path.
+
+    Supabase is the default. 'github' is no longer a supported source: it raises before
+    any network request, so publication can never silently skip.
+    """
+    source = os.environ.get("RADAR_PUBLICATION_SOURCE", "supabase")
     if source != "supabase":
         raise RuntimeError(f"Unsupported Radar publication source: {source}")
     if not os.environ.get("RADAR_PUBLISH_URL") or not os.environ.get("RADAR_PUBLISH_TOKEN"):

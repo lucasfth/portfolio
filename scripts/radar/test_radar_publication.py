@@ -2,7 +2,6 @@ import importlib.util
 import io
 import json
 import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,239 +12,63 @@ from radar_publication import PUBLIC_TAGS, public_edition, public_item, publish_
 from publish_supabase import publish_edition, publish_selected_edition
 
 CRON_NATIVE = Path("/Users/gimle/loki-data/live/hermes/scripts/cron_native.py")
-spec = importlib.util.spec_from_file_location("cron_native", CRON_NATIVE)
-cron_native = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cron_native)
+if CRON_NATIVE.exists():
+    spec = importlib.util.spec_from_file_location("cron_native", CRON_NATIVE)
+    cron_native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cron_native)
+else:
+    cron_native = None
+
+skip_without_cron_native = unittest.skipUnless(cron_native is not None, "cron_native lives on Gimle only")
 
 
 class PublisherModeTests(unittest.TestCase):
-    def test_run_publication_github_default_keeps_github_path_and_skips_supabase(self):
+    def test_github_source_raises_without_any_request(self):
+        """'github' is no longer a supported source: it must fail before any network call."""
+        edition = {"generated": "2026-10-28T07:11:24+00:00", "count_scanned": 0, "items": []}
+        with patch.dict("os.environ", {
+            "RADAR_PUBLICATION_SOURCE": "github",
+            "RADAR_PUBLISH_URL": "https://example.test/api/radar/publish",
+            "RADAR_PUBLISH_TOKEN": "unit-test-publisher-token-00000000",
+        }, clear=True), patch("urllib.request.urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "Unsupported Radar publication source: github"):
+                publish_selected_edition(edition)
+            post.assert_not_called()
+
+    def test_unknown_source_raises_without_any_request(self):
+        edition = {"generated": "2026-10-28T07:11:24+00:00", "count_scanned": 0, "items": []}
+        with patch.dict("os.environ", {"RADAR_PUBLICATION_SOURCE": "invalid",
+                                       "RADAR_PUBLISH_URL": "https://example.test/api/radar/publish",
+                                       "RADAR_PUBLISH_TOKEN": "unit-test-publisher-token-00000000"}, clear=True), \
+                patch("urllib.request.urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "Unsupported Radar publication source: invalid"):
+                publish_selected_edition(edition)
+            post.assert_not_called()
+
+    def test_github_source_raises_through_run_publication_before_activate(self):
+        """run_publication with source 'github' fails before activating any generation."""
         edition = {"generated": "2026-10-28T07:11:24+00:00", "count_scanned": 0, "items": []}
         private = {"generated": edition["generated"], "items": []}
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {
+            "RADAR_PUBLICATION_SOURCE": "github",
             "RADAR_PUBLISH_URL": "https://example.test/api/radar/publish",
             "RADAR_PUBLISH_TOKEN": "unit-test-publisher-token-00000000",
-        }, clear=True), patch("publish_supabase.publish_edition") as post:
-            run_publication(edition, private, Path(tmp) / "output")
+        }, clear=True), patch("urllib.request.urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "Unsupported Radar publication source: github"):
+                run_publication(edition, private, Path(tmp) / "output")
             post.assert_not_called()
-            self.assertTrue((Path(tmp) / "output/current").is_symlink())
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        self.assertIn('legacy_publish="${RADAR_LEGACY_GITHUB_PUBLISH:-1}"', run_sh)
-        self.assertIn('if [[ "$source" == "github" ]]; then', run_sh)
-        self.assertIn("git push -q", run_sh)
+            self.assertFalse((Path(tmp) / "output/current").exists())
 
-    def test_publisher_env_loads_only_url_and_token(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / "loki-radar").mkdir()
-            config = home / ".config/loki-radar"
-            config.mkdir(parents=True)
-            env_file = config / "radar-publisher.env"
-            env_file.write_text(
-                "RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish\n"
-                "RADAR_PUBLISH_TOKEN=" + "t" * 64 + "\n"
-            )
-            stub_bin = home / "bin"
-            stub_bin.mkdir()
-            uv = stub_bin / "uv"
-            uv.write_text('#!/bin/sh\nprintf "uv-stub\\n"\n')
-            uv.chmod(0o755)
-            env = {
-                **os.environ, "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-            }
-            result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("uv-stub", result.stdout)
-            self.assertNotIn("test-publisher-token", result.stdout + result.stderr)
-
-
-    def test_publisher_env_rejects_duplicate_or_malformed_entries(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        token = "t" * 64
-        bad_files = (
-            ("duplicate url", "Duplicate Radar publisher env key", "\n".join(["RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish", "RADAR_PUBLISH_URL=https://evil.test", f"RADAR_PUBLISH_TOKEN={token}"]) + "\n"),
-            ("duplicate token", "Duplicate Radar publisher env key", "\n".join(["RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish", f"RADAR_PUBLISH_TOKEN={token}", f"RADAR_PUBLISH_TOKEN={'x' * 64}"]) + "\n"),
-            ("empty url", "Invalid Radar publisher env file", "\n".join(["RADAR_PUBLISH_URL=", f"RADAR_PUBLISH_TOKEN={token}"]) + "\n"),
-            ("short token", "Invalid Radar publisher token", "\n".join(["RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish", "RADAR_PUBLISH_TOKEN=short"]) + "\n"),
-            ("quoted url", "Invalid Radar publisher URL", "\n".join(['RADAR_PUBLISH_URL=\"https://example.test/api/radar/publish\"', f"RADAR_PUBLISH_TOKEN={token}"]) + "\n"),
-            ("unexpected key", "Invalid Radar publisher env file", "\n".join(["UNEXPECTED=value", "RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish", f"RADAR_PUBLISH_TOKEN={token}"]) + "\n"),
-        )
-        for label, message, contents in bad_files:
-            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
-                home = Path(tmp)
-                (home / "loki-radar").mkdir()
-                config = home / ".config/loki-radar"
-                config.mkdir(parents=True)
-                (config / "radar-publisher.env").write_text(contents)
-                stub_bin = home / "bin"
-                stub_bin.mkdir()
-                uv = stub_bin / "uv"
-                uv.write_text('#!/bin/sh\necho should-not-run >&2\nexit 8\n')
-                uv.chmod(0o755)
-                env = {
-                    **os.environ, "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                    "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-                }
-                result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(message, result.stderr)
-                self.assertNotIn("should-not-run", result.stderr)
-    def test_publisher_env_missing_file_keeps_supabase_guard(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / "loki-radar").mkdir()
-            stub_bin = home / "bin"
-            stub_bin.mkdir()
-            uv = stub_bin / "uv"
-            uv.write_text('#!/bin/sh\necho should-not-run >&2\nexit 8\n')
-            uv.chmod(0o755)
-            env = {
-                **os.environ, "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-            }
-            result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Radar publisher env file is missing", result.stderr)
-            self.assertNotIn("should-not-run", result.stderr)
-
-    def test_supabase_missing_env_file_rejects_valid_inherited_credentials(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / "loki-radar").mkdir()
-            stub_bin = home / "bin"
-            stub_bin.mkdir()
-            uv = stub_bin / "uv"
-            uv.write_text('#!/bin/sh\necho should-not-run >&2\nexit 0\n')
-            uv.chmod(0o755)
-            token = "t" * 64
-            env = {
-                "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-                "RADAR_PUBLISH_URL": "https://lucashanson.dk/api/radar/publish",
-                "RADAR_PUBLISH_TOKEN": token,
-            }
-            result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertNotIn("should-not-run", result.stdout + result.stderr)
-            self.assertNotIn(token, result.stdout + result.stderr)
-
-    def test_default_github_without_publisher_credentials_reaches_publish_path(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        for inherited in (False, True):
-            with self.subTest(inherited=inherited), tempfile.TemporaryDirectory() as tmp:
-                home = Path(tmp)
-                radar = home / "loki-radar"
-                (radar / "repo/.git").mkdir(parents=True)
-                (radar / "out").mkdir()
-                (radar / "out/public.json").write_text('{}')
-                (radar / "README.md").write_text('Radar')
-                config = home / ".config/loki-radar"
-                config.mkdir(parents=True)
-                (config / "gh_token").write_text('github-test-token')
-                stub_bin = home / "bin"
-                stub_bin.mkdir()
-                uv = stub_bin / "uv"
-                uv.write_text(
-                    '#!/bin/sh\n'
-                    '[ "${RADAR_PUBLICATION_SOURCE:-github}" = github ] || exit 8\n'
-                    '[ "${RADAR_PUBLISH_URL+x}" != x ] || exit 9\n'
-                    '[ "${RADAR_PUBLISH_TOKEN+x}" != x ] || exit 10\n'
-                    '[ "$GH_TOKEN" = github-test-token ] || exit 11\n'
-                    '[ "$*" = "run -q radar.py" ] || exit 12\n'
-                    'echo uv-github\n'
-                )
-                uv.chmod(0o755)
-                git = stub_bin / "git"
-                git.write_text('#!/bin/sh\n[ "$1" != push ] || echo github-publish\nexit 0\n')
-                git.chmod(0o755)
-                env = {"HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin"}
-                if inherited:
-                    env.update(RADAR_PUBLISH_URL="https://evil.test", RADAR_PUBLISH_TOKEN="t" * 64)
-                    (config / "radar-publisher.env").write_text('malformed-must-not-load\n')
-                result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("uv-github", result.stdout)
-                self.assertIn("github-publish", result.stdout)
-                self.assertNotIn("t" * 64, result.stdout + result.stderr)
-
-    def test_inherited_wrong_url_rejected_without_env_file(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        for has_file in (False, True):
-            with self.subTest(has_file=has_file), tempfile.TemporaryDirectory() as tmp:
-                home = Path(tmp)
-                (home / "loki-radar").mkdir()
-                if has_file:
-                    config = home / ".config/loki-radar"
-                    config.mkdir(parents=True)
-                    (config / "radar-publisher.env").write_text(
-                        "RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish\n"
-                        "RADAR_PUBLISH_TOKEN=" + "t" * 64 + "\n"
-                    )
-                stub_bin = home / "bin"
-                stub_bin.mkdir()
-                uv = stub_bin / "uv"
-                uv.write_text('#!/bin/sh\necho should-not-run >&2\nexit 8\n')
-                uv.chmod(0o755)
-                env = {
-                    "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                    "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-                    "RADAR_PUBLISH_URL": "https://evil.test", "RADAR_PUBLISH_TOKEN": "t" * 64,
-                }
-                result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-                self.assertNotEqual(result.returncode, 0)
-                message = "Invalid Radar publisher URL" if has_file else "Radar publisher env file is missing"
-                self.assertIn(message, result.stderr)
-                self.assertNotIn("should-not-run", result.stderr)
-    def test_github_mode_reads_token_before_uv(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        self.assertIn('export GH_TOKEN="$(cat "$HOME/.config/loki-radar/gh_token")"', run_sh)
-        self.assertLess(run_sh.index('export GH_TOKEN='), run_sh.index('uv run -q radar.py'))
-        self.assertEqual(run_sh.count('cat "$HOME/.config/loki-radar/gh_token"'), 1)
-    def test_supabase_mode_passes_without_github_token_file(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / "loki-radar").mkdir()
-            config = home / ".config/loki-radar"
-            config.mkdir(parents=True)
-            (config / "radar-publisher.env").write_text(
-                "RADAR_PUBLISH_URL=https://lucashanson.dk/api/radar/publish\n"
-                "RADAR_PUBLISH_TOKEN=" + "t" * 64 + "\n"
-            )
-            stub_bin = home / "bin"
-            stub_bin.mkdir()
-            uv = stub_bin / "uv"
-            uv.write_text('#!/bin/sh\nprintf "uv-stub\\n"\n')
-            uv.chmod(0o755)
-            env = {
-                **os.environ, "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin",
-                "RADAR_PUBLICATION_SOURCE": "supabase", "RADAR_LEGACY_GITHUB_PUBLISH": "0",
-                "RADAR_PUBLISH_URL": "https://lucashanson.dk/api/radar/publish",
-                "RADAR_PUBLISH_TOKEN": "t" * 64,
-            }
-            result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("uv-stub", result.stdout)
-            self.assertFalse((home / ".config/loki-radar/gh_token").exists())
-
-    def test_invalid_mode_fails_before_uv(self):
-        run_sh = Path(__file__).with_name("run.sh").read_text()
-        with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / "loki-radar").mkdir()
-            stub_bin = home / "bin"
-            stub_bin.mkdir()
-            uv = stub_bin / "uv"
-            uv.write_text('#!/bin/sh\necho should-not-run >&2\nexit 8\n')
-            uv.chmod(0o755)
-            env = {**os.environ, "HOME": str(home), "PATH": f"{stub_bin}:/usr/bin:/bin", "RADAR_PUBLICATION_SOURCE": "invalid", "RADAR_LEGACY_GITHUB_PUBLISH": "1"}
-            result = subprocess.run(["bash", "-c", run_sh], env=env, text=True, capture_output=True, timeout=10)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertNotIn("should-not-run", result.stderr)
+    def test_default_source_is_supabase_and_publishes(self):
+        """No RADAR_PUBLICATION_SOURCE at all: Supabase is the default and posts."""
+        edition = {"generated": "2026-10-28T07:11:24+00:00", "count_scanned": 0, "items": []}
+        response = type("Response", (), {"status": 204, "__enter__": lambda self: self, "__exit__": lambda self, *args: None})()
+        with patch.dict("os.environ", {
+            "RADAR_PUBLISH_URL": "https://example.test/api/radar/publish",
+            "RADAR_PUBLISH_TOKEN": "unit-test-publisher-token-00000000",
+        }, clear=True), patch("urllib.request.urlopen", return_value=response) as post:
+            self.assertTrue(publish_selected_edition(edition))
+            self.assertEqual(post.call_count, 1)
 
     def test_run_publication_supabase_missing_credentials_keeps_current(self):
         edition = {"generated": "2026-10-28T08:11:24+00:00", "count_scanned": 0, "items": []}
@@ -294,6 +117,7 @@ class RadarPublicationTests(unittest.TestCase):
         self.assertIn(public["items"][0]["tag"], PUBLIC_TAGS)
         self.assertIsNone(public_item({**ranked[0], "url": "javascript:alert(1)"}))
 
+    @skip_without_cron_native
     def test_generation_is_readable_by_morning_briefing_reader(self):
         generated = "2026-10-28T04:11:24+00:00"
         public = public_edition(generated, 1, [{

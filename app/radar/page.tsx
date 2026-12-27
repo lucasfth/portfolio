@@ -11,7 +11,7 @@ type RadarItem = RadarEdition["items"][number];
 export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
-  "A daily, machine-curated list of tech news, releases and repos I care about. Collected from feeds, Reddit, GitHub and Hacker News, ranked and summarised by a local LLM.";
+  "A daily, machine-curated list of tech news, releases and repos I care about. Collected from feeds, GitHub and Hacker News, ranked and summarised by a local LLM.";
 
 export const metadata = {
   title: "Radar",

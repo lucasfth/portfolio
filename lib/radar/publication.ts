@@ -63,16 +63,6 @@ export function radarEditionStale(generated: string, now = Date.now()): boolean 
 
 export async function getRadarEdition(): Promise<RadarEdition> {
   const source = process.env.RADAR_PUBLICATION_SOURCE ?? "supabase";
-  if (source === "github") {
-    const response = await fetch("https://raw.githubusercontent.com/lucasfth/loki-radar/main/public.json?v=2", {
-      next: { revalidate: 1800 },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) throw new Error(`Radar GitHub feed returned HTTP ${response.status}`);
-    const edition: unknown = await response.json();
-    if (!isRadarEdition(edition)) throw new Error("Radar GitHub feed returned an invalid public edition");
-    return edition;
-  }
   if (source !== "supabase") throw new Error(`Unsupported Radar publication source: ${source}`);
 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;

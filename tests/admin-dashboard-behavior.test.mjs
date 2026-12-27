@@ -11,12 +11,17 @@ const deferred = () => {
   const promise = new Promise(r => { resolve = r; });
   return { promise, resolve };
 };
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
 test("dashboard refresh wiring uses one generation and aborts on refresh, signout, and unmount", () => {
   assert.match(source, /const loadAll = useCallback\(async \(request = requests\.current\.begin\(\)\)/);
   assert.match(source, /const \{ id, signal \} = requests\.current\.begin\(\);[\s\S]*?const current = await loadAll\(\{ id, signal \}\)/);
   // Generation-guarded cleanup must not clear a newer refresh indicator.
-  assert.match(source, /if \(readOnlyBusy\.current === id\) \{ readOnlyBusy\.current = null; setRefreshing\(false\); \}/);
+  // The manual-refresh spinner is tied to its own generation so a superseded
+  // refresh cannot clear a newer spinner, and readOnlyBusy is cleared only
+  // when this refresh still owns it.
+  assert.match(source, /if \(refreshingId\.current === id\) \{ refreshingId\.current = null; setRefreshing\(false\); \}/);
+  assert.match(source, /if \(readOnlyBusy\.current === id\) readOnlyBusy\.current = null;/);
   assert.match(source, /requests\.current\.cancel\(\);\s*sub\.subscription\.unsubscribe\(\)/);
   const requests = createRequestCoordinator();
   const first = requests.begin();
@@ -128,7 +133,7 @@ test("reports are started with the other sources and loadAll still waits for the
   // before any await so it is concurrent with weather/stocks/github/radar and
   // applied as soon as it arrives, while loadAll still awaits all of them.
   const helper = readFileSync("lib/admin/reports-read.mjs", "utf8");
-  assert.match(helper, /export function startReportsRead\(sb, requests, id, previousReports, setReports, setReportsError\)/);
+  assert.match(helper, /export function startReportsRead\(sb, requests, id, previousReports, setReports, setReportsError, timeoutMs = 10_000\)/);
   assert.match(helper, /sb\.from\("admin_reports"\)\.select\("\*"\)\.order\("created_at", \{ ascending: false \}\)\.limit\(120\)/);
   assert.match(helper, /if \(!requests\.isCurrent\(id\)\) return;/);
   assert.match(helper, /reportReadResult\(previousReports, \{ data: !error && Array\.isArray\(data\)[\s\S]*?setReports\(result\.reports\);\s*setReportsError\(result\.error\);/);
@@ -214,4 +219,47 @@ test("a superseded request does not apply its reports read", async () => {
   assert.deepEqual(applied.map(entry => entry[0]), ["reports", "reportsError"]);
   assert.equal(applied[0][1][0].id, "fresh");
   assert.equal(applied[1][1], null);
+});
+
+test("reports read has bounded completion and clears its timeout timer", async t => {
+  const requests = createRequestCoordinator();
+  const { id } = requests.begin();
+  const applied = [];
+  const read = deferred();
+  const sb = { from: () => ({ select: () => ({ order: () => ({ limit: () => read.promise }) }) }) };
+  const timers = new Map();
+  t.mock.method(globalThis, "setTimeout", (fn, ms) => { const key = Symbol("timeout"); timers.set(key, { fn, ms }); return key; });
+  t.mock.method(globalThis, "clearTimeout", key => timers.delete(key));
+  const result = startReportsRead(sb, requests, id, null, reports => applied.push(["reports", reports]), error => applied.push(["reportsError", error]), 30);
+  const pending = [...timers.values()];
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].ms, 30);
+  pending[0].fn();
+  await result;
+  assert.equal(applied.length, 2);
+  assert.equal(applied[0][1], null);
+  assert.equal(applied[1][1], "Overnight reports unavailable");
+  assert.equal(timers.size, 0, "the reports-read timer must be cleared");
+  read.resolve({ data: [], error: null });
+  await settle();
+  assert.equal(applied.length, 2, "a late query result must not apply after timeout");
+});
+
+test("reports read clears its timeout timer when the query resolves first", async t => {
+  const requests = createRequestCoordinator();
+  const { id } = requests.begin();
+  const applied = [];
+  const read = deferred();
+  const sb = { from: () => ({ select: () => ({ order: () => ({ limit: () => read.promise }) }) }) };
+  const timers = new Map();
+  t.mock.method(globalThis, "setTimeout", (fn, ms) => { const key = Symbol("timeout"); timers.set(key, { fn, ms }); return key; });
+  t.mock.method(globalThis, "clearTimeout", key => timers.delete(key));
+  const result = startReportsRead(sb, requests, id, null, reports => applied.push(["reports", reports]), error => applied.push(["reportsError", error]), 30);
+  assert.equal(timers.size, 1);
+  read.resolve({ data: [{ id: "r1", details: null }], error: null });
+  await result;
+  assert.deepEqual(applied.map(entry => entry[0]), ["reports", "reportsError"]);
+  assert.equal(applied[0][1][0].id, "r1");
+  assert.equal(applied[1][1], null);
+  assert.equal(timers.size, 0, "the reports-read timer must be cleared on success");
 });

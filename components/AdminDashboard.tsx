@@ -24,9 +24,10 @@ import AdminField from "@/components/AdminField";
 import AdminPackages from "@/components/AdminPackages";
 import AdminGithub from "@/components/AdminGithub";
 import { fetchJsonWithRetry } from "@/lib/admin/fetch-json-with-retry.mjs";
+import { startReportsRead } from "@/lib/admin/reports-read.mjs";
 import { applyCurrentResult } from "@/lib/admin/apply-current-result.mjs";
 import { GITHUB_CLIENT_TIMEOUT_MS } from "@/lib/admin/timeout-limits.mjs";
-import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, reportReadResult, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
+import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
 import { radarEditionStale } from "@/lib/radar/publication";
@@ -425,6 +426,7 @@ export default function AdminDashboard() {
     }
     })();
     // Apply each result as soon as it arrives, guarded by isCurrent.
+    const applyReports = startReportsRead(sb, requests.current, id, reports, setReports, setReportsError);
     const applyWeather = api("/api/admin/weather", signal).then(applyCurrentResult(requests.current, id, (w: any) => {
       setWeather(previous => retainSuccessfulPayload(previous, w)); setWeatherRefreshError(weatherRefreshErrorFor(w));
     }));
@@ -437,22 +439,10 @@ export default function AdminDashboard() {
     const applyRadar = api("/api/admin/radar", signal).then(applyCurrentResult(requests.current, id, (r: any) => {
       setRadar(previous => retainSuccessfulPayload(previous, r)); setRadarRefreshError(payloadRefreshError(r));
     }));
-    await Promise.all([applyWeather, applyStocks, applyGithub, applyRadar]);
+    // A rejection in one source must not leave an unhandled rejection from
+    // another: allSettled waits for every source while keeping each result.
+    await Promise.allSettled([applyWeather, applyStocks, applyGithub, applyRadar, applyReports]);
     await privateReads;
-    if (sb && requests.current.isCurrent(id)) {
-      try {
-        const { data, error } = await sb.from("admin_reports").select("*").order("created_at", { ascending: false }).limit(120);
-        if (!requests.current.isCurrent(id)) return false;
-        const result = reportReadResult(reports, { data: !error && Array.isArray(data) ? (data as AdminReport[]).map(r => ({ ...r, details: r.details && typeof r.details === "object" ? r.details : {} })) : null, error });
-        setReports(result.reports);
-        setReportsError(result.error);
-      } catch {
-        if (!requests.current.isCurrent(id)) return false;
-        const result = reportReadResult(reports, { data: null, error: true });
-        setReports(result.reports);
-        setReportsError(result.error);
-      }
-    }
     return requests.current.isCurrent(id);
   }, [api, session?.access_token, reports]);
   loadAllRef.current = loadAll;

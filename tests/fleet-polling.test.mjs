@@ -104,8 +104,11 @@ function dashboard(io = {}) {
     '@/components/AdminPackages': () => null,
     '@/lib/admin/packages.mjs': createRequire(import.meta.url)('../lib/admin/packages.mjs'),
     '@/lib/admin/reports.mjs': createRequire(import.meta.url)('../lib/admin/reports.mjs'),
+    '@/lib/admin/reports-read.mjs': createRequire(import.meta.url)('../lib/admin/reports-read.mjs'),
     '@/lib/admin/fetch-json-with-retry.mjs': { fetchJsonWithRetry: io.fetchJsonWithRetry ?? (async () => ({ response: { ok: false }, body: null })) },
+    '@/lib/admin/timeout-limits.mjs': createRequire(import.meta.url)('../lib/admin/timeout-limits.mjs'),
     '@/lib/admin/dashboard-state.mjs': createRequire(import.meta.url)('../lib/admin/dashboard-state.mjs'),
+    '@/lib/admin/apply-current-result.mjs': createRequire(import.meta.url)('../lib/admin/apply-current-result.mjs'),
     '@/components/AdminDetailDialog': () => null,
     '@/components/AdminTabs': () => null,
     '@/lib/admin/tabs.mjs': createRequire(import.meta.url)('../lib/admin/tabs.mjs'),
@@ -394,6 +397,34 @@ test('token rotation cancels old reads, immediately uses new token and rejects l
   assert.ok(find(panel, n => n.props?.text === 'Current weather'));
   assert.equal(find(panel, n => n.props?.text === 'Obsolete weather'), null);
   dash.auth(null); dash.app.render(); assert.equal([...env.intervals.values()].filter(x => x.ms === 60_000).length, 0);
+});
+
+test('manual refresh spinner clears when same-user token rotation supersedes the in-flight refresh', async t => {
+  const env = environment(t), reads = [];
+  const dash = dashboard({fetchJsonWithRetry: (url, options) => new Promise(resolve => reads.push({url, options, resolve}))});
+  t.after(() => dash.app.unmount());
+  dash.app.render(); await settle(); dash.app.render(); await settle();
+  const weather = desc => ({status:'ok',updated:at,current:{desc,temp:8,feels:6,wind:10,precip:0,bike:true,waterproof:false},today:{mint:3,max:9,uv:1,sunrise:'08:00',sunset:'17:00',precipHours:0}});
+  const resolveAll = batch => { for (const read of batch) read.resolve(read.url === '/api/admin/weather' ? {response:{ok:true,status:200},body:weather('ok')} : {response:{ok:false,status:503},body:null}); };
+  // Let the initial auto-read settle so the dashboard is idle.
+  resolveAll(reads); await settle();
+  const button = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.ok(button, 'manual refresh button is present');
+  // Start a manual refresh; it sets readOnlyBusy and the spinner.
+  const manualBatch = reads.length;
+  void button.props.onClick(); await settle();
+  const spinnerDuringManual = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.equal(spinnerDuringManual.props.disabled, true, 'manual refresh shows the spinner');
+  // Same-user token rotation mid-flight: adoptOperator returns early, the
+  // read-only effect re-runs and takes over readOnlyBusy with a new id.
+  const beforeRotation = reads.length;
+  dash.auth('ROTATED'); dash.app.render(); await settle();
+  assert.ok(reads.length > beforeRotation, 'token rotation starts a new read batch');
+  // Resolve the superseded manual batch, then the new auto batch.
+  resolveAll(reads.slice(manualBatch)); await settle();
+  resolveAll(reads.slice(beforeRotation)); await settle();
+  const spinnerAfter = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.equal(spinnerAfter.props.disabled, false, 'the manual-refresh spinner must clear after token rotation supersedes it');
 });
 
 test('stale successful Radar read stays visible but panel and board cannot claim OK', async t => {

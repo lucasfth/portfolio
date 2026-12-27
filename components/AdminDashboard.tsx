@@ -346,6 +346,10 @@ export default function AdminDashboard() {
   const operatorId = useRef<string | null>(null);
   const financeReadGeneration = useRef(0);
   const readOnlyBusy = useRef<number | null>(null);
+  // Tracks the latest manual-refresh generation so its spinner is cleared
+  // exactly once, even when a same-user token rotation supersedes the
+  // in-flight refresh and hands readOnlyBusy to the auto-read path.
+  const refreshingId = useRef<number | null>(null);
   const loadAllRef = useRef<((request?: { id: number; signal: AbortSignal }) => Promise<boolean>) | null>(null);
 
   const [weather, setWeather] = useState<WeatherPayload | null>(null);
@@ -459,7 +463,7 @@ export default function AdminDashboard() {
       if (operatorId.current === id) return;
       operatorId.current = id;
       requests.current.cancel(); financeSync.current?.abort(); financeSync.current = null;
-      hydrated.current = false; setRefreshing(false); setSyncingFinance(false);
+      hydrated.current = false; refreshingId.current = null; setRefreshing(false); setSyncingFinance(false);
       setFinance(null); setFinanceError(null); setFinanceRefreshError(null);
       setCron(null); setCronError(null); setReports(null); setReportsError(null);
       setWeather(null); setStocks(null); setGithub(null); setRadar(null);
@@ -531,12 +535,18 @@ export default function AdminDashboard() {
     if (refreshing || financeSync.current || readOnlyBusy.current !== null) return;
     const { id, signal } = requests.current.begin();
     readOnlyBusy.current = id;
+    refreshingId.current = id;
     setRefreshing(true);
     try {
       const current = await loadAll({ id, signal });
       if (current) setLastSync(cphNow());
     } finally {
-      if (readOnlyBusy.current === id) { readOnlyBusy.current = null; setRefreshing(false); }
+      // Clear the spinner only for the latest manual refresh. A same-user
+      // token rotation can hand readOnlyBusy to the auto-read path; the
+      // superseded refresh must still clear its own spinner without
+      // clearing a newer manual spinner or the newer readOnlyBusy owner.
+      if (refreshingId.current === id) { refreshingId.current = null; setRefreshing(false); }
+      if (readOnlyBusy.current === id) readOnlyBusy.current = null;
     }
   };
 
@@ -591,7 +601,7 @@ export default function AdminDashboard() {
   const signOut = async () => {
     requests.current.cancel();
     financeSync.current?.abort();
-    hydrated.current = false;
+    hydrated.current = false; refreshingId.current = null;
     setRefreshing(false);
     const sb = browserSupabase();
     await sb?.auth.signOut();

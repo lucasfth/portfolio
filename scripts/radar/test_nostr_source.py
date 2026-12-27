@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import unittest
@@ -47,4 +48,74 @@ class NostrBehavior(unittest.TestCase):
         rows=validated_items([event(tags=[])],now=NOW,hours=36,tags=[],authors=[KEY.public_key_xonly.format().hex()],limit=20)
         self.assertEqual(len(rows),1)
 
-if __name__ == '__main__': unittest.main()
+class NostrRelaySubscriptionTests(unittest.TestCase):
+    """collect_nostr must match the subscription id before stopping, and honour the cap."""
+
+    def setUp(self):
+        self.config = {'enabled': True, 'relays': ['wss://relay.example'], 'tags': ['llm'],
+                       'per_relay_limit': 60, 'limit': 20}
+
+    def _run(self, messages, **overrides):
+        config = dict(self.config, **overrides)
+        import asyncio
+        import nostr_source
+        ws = FakeWS(messages)
+
+        class FakeConnect:
+            def __call__(self, url, **kwargs):
+                class Ctx:
+                    async def __aenter__(self):
+                        return ws
+
+                    async def __aexit__(self, *args):
+                        return False
+                return Ctx()
+
+        original = nostr_source.websockets.connect
+        nostr_source.websockets.connect = FakeConnect()
+        try:
+            return asyncio.run(nostr_source.collect_nostr(config, now=NOW, hours=36,
+                                                          log=lambda *args: None))
+        finally:
+            nostr_source.websockets.connect = original
+
+    def test_unrelated_eose_does_not_end_collection(self):
+        rows = self._run([json.dumps(['EOSE', 'other-sub']),
+                          json.dumps(['EVENT', 'radar-news', event()]),
+                          json.dumps(['EOSE', 'radar-news'])])
+        self.assertEqual(len(rows), 1)
+
+    def test_our_eose_ends_collection(self):
+        rows = self._run([json.dumps(['EVENT', 'radar-news', event()]),
+                          json.dumps(['EOSE', 'radar-news']),
+                          json.dumps(['EVENT', 'radar-news', event(content='Second https://example.org/second')])])
+        self.assertEqual(len(rows), 1)
+
+    def test_closed_ends_collection(self):
+        rows = self._run([json.dumps(['CLOSED', 'other-sub'])])
+        self.assertEqual(len(rows), 0)
+
+    def test_per_relay_event_cap_stops_collection(self):
+        rows = self._run([json.dumps(['EVENT', 'radar-news', event(content='A https://example.org/a')]),
+                          json.dumps(['EVENT', 'radar-news', event(content='B https://example.org/b')]),
+                          json.dumps(['EVENT', 'radar-news', event(content='C https://example.org/c')]),
+                          json.dumps(['EOSE', 'radar-news'])], per_relay_limit=1)
+        self.assertEqual(len(rows), 1)
+
+
+class FakeWS:
+    def __init__(self, messages):
+        self.messages = list(messages)
+        self.sent = []
+
+    async def send(self, data):
+        self.sent.append(json.loads(data))
+
+    async def recv(self):
+        if self.messages:
+            return self.messages.pop(0)
+        raise asyncio.TimeoutError('drained')
+
+
+if __name__ == '__main__':
+    unittest.main()

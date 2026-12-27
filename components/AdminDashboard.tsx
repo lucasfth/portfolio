@@ -24,6 +24,8 @@ import AdminField from "@/components/AdminField";
 import AdminPackages from "@/components/AdminPackages";
 import AdminGithub from "@/components/AdminGithub";
 import { fetchJsonWithRetry } from "@/lib/admin/fetch-json-with-retry.mjs";
+import { applyCurrentResult } from "@/lib/admin/apply-current-result.mjs";
+import { GITHUB_CLIENT_TIMEOUT_MS } from "@/lib/admin/timeout-limits.mjs";
 import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, reportReadResult, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
@@ -390,7 +392,10 @@ export default function AdminDashboard() {
     async (path: string, signal: AbortSignal): Promise<any | null> => {
       if (!session) return null;
       try {
-        const result = await fetchJsonWithRetry(path, { signal, headers: { Authorization: `Bearer ${session.access_token}` } }, path === "/api/admin/weather" ? { attempts: 1 } : undefined);
+        // The GitHub client timeout must stay strictly longer than the server
+        // collector deadline so the server finishes collecting first.
+        const githubOptions = path === "/api/admin/github" ? { attempts: 1, timeoutMs: GITHUB_CLIENT_TIMEOUT_MS } : undefined;
+        const result = await fetchJsonWithRetry(path, { signal, headers: { Authorization: `Bearer ${session.access_token}` } }, path === "/api/admin/weather" ? { attempts: 1 } : githubOptions);
         const body = result.body as { status?: unknown } | null;
         // Keep GitHub error metadata separate from the retained successful payload.
         if (path === "/api/admin/github" && result.response.ok && body?.status === "error") return result.body;
@@ -419,17 +424,20 @@ export default function AdminDashboard() {
       await Promise.all([cronRequest, financeRequest]);
     }
     })();
-    const [w, s, g, r] = await Promise.all([
-      api("/api/admin/weather", signal),
-      api("/api/admin/stocks", signal),
-      api("/api/admin/github", signal),
-      api("/api/admin/radar", signal),
-    ]);
-    if (!requests.current.isCurrent(id)) return false;
-    setWeather(previous => retainSuccessfulPayload(previous, w)); setWeatherRefreshError(weatherRefreshErrorFor(w));
-    setStocks(previous => retainSuccessfulPayload(previous, s)); setStocksRefreshError(payloadRefreshError(s));
-    setGithub(previous => retainSuccessfulPayload(previous, g)); setGithubRefreshError(githubRefreshErrorFor(g));
-    setRadar(previous => retainSuccessfulPayload(previous, r)); setRadarRefreshError(payloadRefreshError(r));
+    // Apply each result as soon as it arrives, guarded by isCurrent.
+    const applyWeather = api("/api/admin/weather", signal).then(applyCurrentResult(requests.current, id, (w: any) => {
+      setWeather(previous => retainSuccessfulPayload(previous, w)); setWeatherRefreshError(weatherRefreshErrorFor(w));
+    }));
+    const applyStocks = api("/api/admin/stocks", signal).then(applyCurrentResult(requests.current, id, (s: any) => {
+      setStocks(previous => retainSuccessfulPayload(previous, s)); setStocksRefreshError(payloadRefreshError(s));
+    }));
+    const applyGithub = api("/api/admin/github", signal).then(applyCurrentResult(requests.current, id, (g: any) => {
+      setGithub(previous => retainSuccessfulPayload(previous, g)); setGithubRefreshError(githubRefreshErrorFor(g));
+    }));
+    const applyRadar = api("/api/admin/radar", signal).then(applyCurrentResult(requests.current, id, (r: any) => {
+      setRadar(previous => retainSuccessfulPayload(previous, r)); setRadarRefreshError(payloadRefreshError(r));
+    }));
+    await Promise.all([applyWeather, applyStocks, applyGithub, applyRadar]);
     await privateReads;
     if (sb && requests.current.isCurrent(id)) {
       try {

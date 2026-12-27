@@ -26,7 +26,10 @@ test("weather panel includes feels-like, wind, rain, range, UV, and sun data", (
 });
 
 test("reports initial failure leaves Overnight in an unavailable state", () => {
-  assert.match(source, /reportReadResult\(reports, \{ data: !error[\s\S]*?setReportsError\(result\.error\)/);
+  // The reports read lives in lib/admin/reports-read.mjs (startReportsRead);
+  // loadAll calls it, so the apply-shape assertion points at the helper.
+  assert.match(source, /startReportsRead\(sb, requests\.current, id, reports, setReports, setReportsError\);/);
+  assert.match(readFileSync("lib/admin/reports-read.mjs", "utf8"), /reportReadResult\(previousReports, \{ data: !error && Array\.isArray\(data\)[\s\S]*?setReports\(result\.reports\);\s*setReportsError\(result\.error\);/);
   assert.match(source, /reportsError \? "error" : reports === null \? "loading"/);
   assert.match(source, /error=\{reportsError\}/);
 });

@@ -96,7 +96,7 @@ class RadarGithubHarness:
         return atom_response(content=_json_bytes({}))
 
     def _http_get(self, url, **kwargs):
-        if url.startswith('https://api.github.com'):
+        if url.startswith('https://api.github.com/'):
             return self._api_get(url, **kwargs)
         if '/releases.atom' in url:
             self.atom_calls.append(url)

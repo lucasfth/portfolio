@@ -69,7 +69,7 @@ export default function Header() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.defaultPrevented && !e.altKey && !e.isComposing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (!e.defaultPrevented && !e.altKey && !e.shiftKey && !e.isComposing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         openSearch();
       }

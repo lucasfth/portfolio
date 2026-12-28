@@ -57,7 +57,7 @@ function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) 
 // land only, and the no-location state is said in words below it. Dots come
 // only from validated carrier-scan coordinates; nothing is geocoded and no
 // route is invented.
-function ParcelWorldMapSection({ report }: { report: PackagesReport }) {
+function ParcelWorldMapSection({ report, home }: { report: PackagesReport; home?: { lat: number; lon: number } | null }) {
   const located = report.parcels.filter(
     (parcel): parcel is PackageParcel & { coords: { lat: number; lon: number } } => parcel.coords !== null,
   );
@@ -70,6 +70,7 @@ function ParcelWorldMapSection({ report }: { report: PackagesReport }) {
           lat: parcel.coords.lat,
           lon: parcel.coords.lon,
         }))}
+        home={home ?? null}
       />
       <p className="text-xs text-muted-foreground">{located.length === 0 ? worldMapNoLocationsText : worldMapLegendText}</p>
       <p className="text-[10px] text-muted-foreground">{worldMapAttribution}</p>
@@ -77,7 +78,7 @@ function ParcelWorldMapSection({ report }: { report: PackagesReport }) {
   );
 }
 
-export default function AdminPackages({ report }: { report: PackagesReport | null }) {
+export default function AdminPackages({ report, home }: { report: PackagesReport | null; home?: { lat: number; lon: number } | null }) {
   if (!report) return null;
   const unavailable = SOURCES.filter((source) => report.sources[source] !== "ok");
   const dropped = report.droppedParcels ?? 0;
@@ -85,7 +86,7 @@ export default function AdminPackages({ report }: { report: PackagesReport | nul
   const today = cphToday();
   return (
     <div className="space-y-3">
-      <ParcelWorldMapSection report={report} />
+      <ParcelWorldMapSection report={report} home={home} />
       {unavailable.length > 0 ? (
         <p role="status" className="text-sm text-foreground">
           {unavailable.join(", ")} {unavailable.length === 1 ? "source was" : "sources were"} unavailable for this report; the rest is shown.

@@ -123,7 +123,7 @@ test("loadAll still awaits the four applies, the reports read and privateReads b
   // together, and that privateReads is also awaited, before the final return.
   // allSettled keeps waiting for every source when one rejects, so a rejected
   // source leaves no unhandled rejection from another.
-  assert.match(source, /await Promise\.allSettled\(\[applyWeather, applyStocks, applyGithub, applyRadar, applyReports\]\)/);
+  assert.match(source, /await Promise\.allSettled\(\[applyWeather, applyStocks, applyGithub, applyRadar, applyReports, applyMap\]\)/);
   assert.match(source, /await privateReads/);
   assert.match(source, /return requests\.current\.isCurrent\(id\);/);
 });
@@ -144,11 +144,11 @@ test("reports are started with the other sources and loadAll still waits for the
   const loadAllStart = source.indexOf("const loadAll = useCallback");
   assert.ok(callStart > -1, "loadAll must start the admin_reports read through startReportsRead");
   assert.ok(loadAllStart > -1 && callStart > loadAllStart, "the startReportsRead call must be inside loadAll");
-  const allSettled = source.indexOf("await Promise.allSettled([applyWeather, applyStocks, applyGithub, applyRadar, applyReports]);", callStart);
+  const allSettled = source.indexOf("await Promise.allSettled([applyWeather, applyStocks, applyGithub, applyRadar, applyReports, applyMap]);", callStart);
   assert.ok(allSettled > callStart, "applyReports must be awaited with the other sources");
   const firstAwait = source.indexOf("await ", callStart);
   assert.equal(firstAwait, allSettled, "no await may precede the reports read in loadAll");
-  assert.match(source, /await Promise\.allSettled\(\[applyWeather, applyStocks, applyGithub, applyRadar, applyReports\]\)/);
+  assert.match(source, /await Promise\.allSettled\(\[applyWeather, applyStocks, applyGithub, applyRadar, applyReports, applyMap\]\)/);
   assert.match(source, /await privateReads;\s*return requests\.current\.isCurrent\(id\);/);
 });
 

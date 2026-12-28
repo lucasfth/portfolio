@@ -4,6 +4,8 @@ export declare function projectLonLat(lon: number, lat: number): [number, number
 
 export declare function mapPoint(lon: number, lat: number): WorldMapPoint;
 
+export declare function kilometresPerViewBoxUnit(lat: number): number;
+
 export declare const worldMapAttribution: string;
 
 export declare const worldMapNoLocationsText: string;

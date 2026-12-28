@@ -13,6 +13,18 @@ export function isSharedAdminModule(id) {
   return SHARED_ADMIN_MODULE.test(id);
 }
 
+// Resolve `@/lib/admin/*.mjs` data modules to the real source on disk. Used
+// as a fallback when the caller has not stubbed the module, so a shared
+// component that imports a data module still renders under a harness.
+const ADMIN_DATA_MODULE = /^@\/lib\/admin\/([\w-]+\.mjs)$/;
+
+function resolveAdminDataModule(id, req) {
+  const match = ADMIN_DATA_MODULE.exec(id);
+  if (!match) return null;
+  const base = fileURLToPath(new URL(`../../lib/admin/${match[1]}`, import.meta.url));
+  return existsSync(base) ? req(base) : null;
+}
+
 /**
  * Compile and load `@/...` specifiers from the real source on disk.
  * `req` resolves anything outside the shared trees (relative or bare ids).
@@ -38,7 +50,21 @@ export function resolveSharedAdminModule(req, react, data) {
       ? react
       : isSharedAdminModule(next)
         ? resolveSharedAdminModule(childRequire, react, data)(next) ?? childRequire(next)
-        : data?.(next) ?? (next.startsWith('@/') ? {} : childRequire(next));
+        : data?.(next) ?? (next.startsWith('@/') ? resolveAdminDataModule(next, childRequire) ?? {} : childRequire(next));
+    // The caller's `data` resolver may return an empty {} stand-in for
+    // `@/lib/admin/*` ids it does not control. For real data modules (those
+    // that exist on disk), prefer the real source so a shared component that
+    // imports them still renders. The caller's explicit stubs (non-empty
+    // results) still win.
+    const originalRequire = loaded.require;
+    loaded.require = next => {
+      const resolved = originalRequire(next);
+      if (resolved && typeof resolved === 'object' && Object.keys(resolved).length === 0 && next.startsWith('@/lib/admin/')) {
+        const real = resolveAdminDataModule(next, childRequire);
+        if (real) return real;
+      }
+      return resolved;
+    };
     loaded._compile(swc.transformSync(readFileSync(child, 'utf8'), { filename: child, jsc: { parser: { syntax: 'typescript', tsx: true }, transform: { react: { runtime: 'automatic' } } }, module: { type: 'commonjs' } }).code, child);
     const { default: main, ...rest } = loaded.exports;
     return { __esModule: true, ...rest, default: main };

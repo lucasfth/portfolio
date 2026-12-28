@@ -117,6 +117,20 @@
 .admin-sidebar-group { display: contents; }
 .admin-sidebar-group-label { display: none; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em; color: var(--color-muted-foreground); padding: 12px 16px 4px; }
 .admin-sidebar-items { display: contents; }
+/* Keyboard help: desktop sidebar disclosure only; never an extra mobile strip item. */
+.admin-sidebar-help { display: none; }
+@media (min-width: 1000px) {
+.admin-sidebar-help { display: block; border-top: 1px solid var(--color-border); margin-top: 6px; padding-top: 6px; }
+.admin-sidebar-help-toggle { cursor: pointer; list-style: none; padding: 8px 16px; font-size: 12px; font-weight: 600; color: var(--color-muted-foreground); }
+.admin-sidebar-help-toggle::-webkit-details-marker { display: none; }
+.admin-sidebar-help-toggle:hover, .admin-sidebar-help[open] > .admin-sidebar-help-toggle { color: var(--color-foreground); }
+.admin-sidebar-help-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: 4px; }
+.admin-sidebar-help-list { margin: 0; padding: 2px 16px 10px; display: grid; gap: 6px; }
+.admin-sidebar-help-list > div { display: grid; gap: 1px; }
+.admin-sidebar-help-list dt { margin: 0; }
+.admin-sidebar-help-list kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-muted); color: var(--color-foreground); }
+.admin-sidebar-help-list dd { margin: 0; font-size: 11px; color: var(--color-muted-foreground); }
+}
 @media (min-width: 1000px) { .admin-tab { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .admin-tab { transition: none; } }
 .admin-columns[data-tab="work"], .admin-columns[data-tab="radar"], .admin-columns[data-tab="money"], .admin-columns[data-tab="system"] { grid-template-columns: minmax(0, 1fr); }

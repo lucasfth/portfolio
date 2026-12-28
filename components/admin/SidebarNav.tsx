@@ -3,6 +3,7 @@
 import { type Ref } from "react";
 import { Home, Wallet, Briefcase, Radar, Server, type LucideIcon } from "lucide-react";
 import { TABS } from "@/lib/admin/tabs.mjs";
+import { SIDEBAR_HELP } from "@/lib/admin/sidebar-nav-keys.mjs";
 
 // Adapted from the free shadcnblocks.com block sidebar1. See components/ui/NOTICE.md
 // for provenance and licensing. The original rendered a decorative sidebar with
@@ -65,6 +66,19 @@ export default function SidebarNav({
 
   return (
     <nav ref={navRef} className="admin-tabs" aria-label="Dashboard sections">
+      {/* Native details disclosure: no React state, no act round-trip. Hidden
+          on narrow screens so it never becomes an extra scrolling-strip item. */}
+      <details className="admin-sidebar-help">
+        <summary className="admin-sidebar-help-toggle">Shortcuts</summary>
+        <dl id="admin-sidebar-help" className="admin-sidebar-help-list">
+          {SIDEBAR_HELP.map(row => (
+            <div key={row.keys}>
+              <dt><kbd>{row.keys}</kbd></dt>
+              <dd>{row.description}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       {GROUPS.map((group) => (
         <div key={group.label} className="admin-sidebar-group" role="group" aria-labelledby={`admin-group-${group.label.toLowerCase()}`}>
           <p id={`admin-group-${group.label.toLowerCase()}`} className="admin-sidebar-group-label">{group.label}</p>

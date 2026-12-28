@@ -1,20 +1,34 @@
 "use client";
 
-// PARCEL-HOME-01: the interactive Packages world map. Same static Natural
-// Earth land asset and validated carrier-scan dots as before; the window is
-// now a pan/zoom viewport over that geometry (lib/admin/map-viewport.mjs).
-// At neighbourhood zoom the Copenhagen street-centreline overlay
-// (lib/admin/cph-map.mjs, Copenhagen Open Data CC BY) is drawn underneath
-// the dots so the view carries actual geographic detail; when the window is
-// outside the overlay extent the overlay is not drawn. The optional Home
-// position arrives as a prop from the authenticated /api/admin/map no-store
-// read; when it is absent the map opens on the full world frame and no home
-// dot is drawn. Nothing is fetched inside this component and no tile server
+// PARCEL-HOME-01 / DOT-ROADS-01: the interactive Packages world map.
+// Same static Natural Earth land asset and validated carrier-scan dots;
+// the window is a pan/zoom viewport over that geometry
+// (lib/admin/map-viewport.mjs).
+//
+// DOT-ROADS-01: at neighbourhood zoom the Greater Copenhagen road overlay
+// (lib/admin/cph-map.mjs) is drawn underneath the dots so the view carries
+// actual geographic detail: OpenStreetMap roads (ODbL) by highway class
+// with a stronger hierarchy/shade, plus the Copenhagen Open Data Vejmidter
+// core (CC BY) with the strongest shade. The optional Home position
+// arrives as a prop from the authenticated /api/admin/map no-store read;
+// when it is absent the map opens on the full world frame and no home dot
+// is drawn. Nothing is fetched inside this component and no tile server
 // is contacted, so no viewport is revealed.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WORLD_LAND_PATH } from "@/lib/admin/world-map-paths.mjs";
-import { CPH_MAP_VIEWBOX, CPH_STREET_PATH } from "@/lib/admin/cph-map.mjs";
+import {
+  CPH_MAP_VIEWBOX,
+  CPH_STREET_PATH,
+  OSM_ROAD_PATH_MOTORWAY,
+  OSM_ROAD_PATH_TRUNK,
+  OSM_ROAD_PATH_PRIMARY,
+  OSM_ROAD_PATH_SECONDARY,
+  OSM_ROAD_PATH_TERTIARY,
+  OSM_ROAD_PATH_UNCLASSIFIED,
+  OSM_ROAD_PATH_RESIDENTIAL,
+  OSM_ROAD_PATH_SERVICE,
+} from "@/lib/admin/cph-map.mjs";
 import { mapPoint } from "@/lib/admin/world-map.mjs";
 import {
   MAP_ZOOM_STEP,
@@ -29,7 +43,6 @@ import {
   keyboardPanStep,
   mapViewBox,
   screenRadius,
-  screenStroke,
 } from "@/lib/admin/map-viewport.mjs";
 
 export type WorldMapMarker = { id: string; label: string; lat: number; lon: number };
@@ -43,6 +56,31 @@ const CPH_BOUNDS = (() => {
   const parts = CPH_MAP_VIEWBOX.trim().split(/\s+/).map(Number);
   return parts.length === 4 && parts.every(Number.isFinite) ? { x: parts[0], y: parts[1], width: parts[2], height: parts[3] } : null;
 })();
+
+// Road hierarchy: class → { path, shade, width }. The shade and stroke grow
+// with road importance so the hierarchy reads visually: motorway/trunk are
+// the strongest, service the lightest. The Copenhagen Open Data Vejmidter
+// core is drawn last with the strongest shade of all (it is the official
+// municipal network). Theme-aware: the colours are CSS custom properties
+// defined per prefers-color-scheme, so charcoal dots on light and light
+// strokes on dark both keep contrast.
+const OSM_ROADS = [
+  { id: "service", path: OSM_ROAD_PATH_SERVICE, shade: "var(--color-map-road-service)", width: 0.4, dotted: true },
+  { id: "residential", path: OSM_ROAD_PATH_RESIDENTIAL, shade: "var(--color-map-road-residential)", width: 0.5, dotted: true },
+  { id: "unclassified", path: OSM_ROAD_PATH_UNCLASSIFIED, shade: "var(--color-map-road-unclassified)", width: 0.6 },
+  { id: "tertiary", path: OSM_ROAD_PATH_TERTIARY, shade: "var(--color-map-road-tertiary)", width: 0.8 },
+  { id: "secondary", path: OSM_ROAD_PATH_SECONDARY, shade: "var(--color-map-road-secondary)", width: 1.0 },
+  { id: "primary", path: OSM_ROAD_PATH_PRIMARY, shade: "var(--color-map-road-primary)", width: 1.3 },
+  { id: "trunk", path: OSM_ROAD_PATH_TRUNK, shade: "var(--color-map-road-trunk)", width: 1.7 },
+  { id: "motorway", path: OSM_ROAD_PATH_MOTORWAY, shade: "var(--color-map-road-motorway)", width: 2.1 },
+];
+
+// Dotted-line dash pattern in CSS pixel units (DOT-ROADS-01 review: with
+// vectorEffect="non-scaling-stroke" the dash pattern is measured in the
+// stroke's rendered units, so a viewBox-unit dash like "0.001 0.008"
+// collapses to a continuous line. A ~0.1 px round-capped dash every 2.4 px
+// renders as separated dots at any zoom level).
+const DOTTED_DASH = "0.1 2.4";
 
 // True when the window overlaps the overlay extent. Overlap, not containment:
 // a partial neighbourhood view still shows the streets that are inside it.
@@ -93,15 +131,18 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
 
   const renderedWidth = () => svgRef.current?.getBoundingClientRect().width || DEFAULT_BOUNDS.width;
 
-  // Screen-constant marker geometry: radii and strokes are converted from
-  // desired CSS pixel sizes to viewBox units for the current window, so dots
-  // and streets stay the same visual size at every zoom level.
+  // Screen-constant marker geometry. DOT-ROADS-01 review: with
+  // vectorEffect="non-scaling-stroke" the stroke-width attribute is
+  // interpreted in SCREEN CSS pixels, not viewBox units — feeding it the
+  // screenStroke() viewBox conversion collapsed every stroke to ~0.001 px
+  // at neighbourhood zoom. Strokes therefore use literal CSS pixel widths;
+  // only circle radii keep the viewBox conversion (r is not
+  // non-scaling-stroke affected).
   const dotRadius = screenRadius(4, view, renderedWidth());
-  const dotStroke = screenStroke(1, view, renderedWidth());
+  const dotStroke = 1;
   const homeRadius = screenRadius(5, view, renderedWidth());
-  const homeStroke = screenStroke(1.5, view, renderedWidth());
-  const streetStroke = screenStroke(0.6, view, renderedWidth());
-  const landStroke = screenStroke(0.5, view, renderedWidth());
+  const homeStroke = 1.5;
+  const landStroke = 0.5;
 
   const zoomBy = useCallback((factor: number) => setView(previous => zoomView(previous, factor)), []);
   const panBy = useCallback((dx: number, dy: number) => setView(previous => panView(previous, dx, dy)), []);
@@ -181,9 +222,27 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
         >
           <path d={WORLD_LAND_PATH} fill="var(--color-muted)" stroke="var(--color-border)" strokeWidth={landStroke} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           {showStreets ? (
-            <path d={CPH_STREET_PATH} fill="none" stroke="var(--color-border)" strokeWidth={streetStroke} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-streets="">
-              <title>Copenhagen street centrelines (Copenhagen Open Data, CC BY)</title>
-            </path>
+            <g data-cph-streets="">
+              {OSM_ROADS.map((road) => (
+                <path
+                  key={road.id}
+                  d={road.path}
+                  fill="none"
+                  stroke={road.shade}
+                  strokeWidth={road.width}
+                  strokeLinejoin="round"
+                  strokeLinecap={road.dotted ? "round" : undefined}
+                  strokeDasharray={road.dotted ? DOTTED_DASH : undefined}
+                  vectorEffect="non-scaling-stroke"
+                  data-osm-road={road.id}
+                >
+                  <title>{`OSM ${road.id} roads (© OpenStreetMap contributors, ODbL)`}</title>
+                </path>
+              ))}
+              <path d={CPH_STREET_PATH} fill="none" stroke="var(--color-map-road-core)" strokeWidth={0.9} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-core="">
+                <title>Copenhagen street centrelines (Copenhagen Open Data, CC BY)</title>
+              </path>
+            </g>
           ) : null}
           {dots.map((dot) => (
             <circle key={dot.id} cx={dot.x} cy={dot.y} r={dotRadius} fill="var(--color-accent)" stroke="var(--color-background)" strokeWidth={dotStroke} vectorEffect="non-scaling-stroke">
@@ -234,7 +293,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
       </div>
       <p className="text-[10px] text-muted-foreground">
         {showStreets
-          ? "Street detail: Copenhagen Open Data (CC BY); municipality of Copenhagen only, not the suburbs. "
+          ? "Road detail: OpenStreetMap contributors (ODbL) for Greater Copenhagen including the northern suburbs; Copenhagen Open Data (CC BY) for the municipal core. "
           : ""}
         {!homePosition && !atDefault
           ? "Full world view. No home is configured; the Home button returns to this view."

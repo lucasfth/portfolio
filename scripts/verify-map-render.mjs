@@ -1,0 +1,186 @@
+// DOT-ROADS-01: deterministic real-render proof in Chromium (Playwright,
+// cached browser — no install). This is the final candidate probe: it
+// builds a small static page that imports the REAL ParcelWorldMap component
+// and the app CSS, mounts it with public fixtures (Lyngby-Taarbæk centre as
+// home, plus two synthetic scan dots), and in Chromium:
+//
+//  - screenshots the map at desktop (840) and narrow (390) widths;
+//  - measures the rendered stroke widths and dash pattern of the dotted
+//    local-street layers (must be visible CSS pixels, not ~0.001 px);
+//  - exercises Zoom In, Pan Right and Home reset through real clicks.
+//
+// The component is bundled with esbuild from the same node_modules the app
+// uses, so this proves the shipped component code, not a copy. Public
+// fixtures only: no private Home, no live tiles, no geocoder, no secrets.
+//
+// Usage: node scripts/verify-map-render.mjs [outdir]
+// Exit code 0 only when every check passes.
+
+import { build } from "esbuild";
+import { chromium } from "playwright";
+import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const OUT = join(ROOT, "node_modules", ".cache", "parcel-world-map", "render-proof");
+const ENTRY = join(ROOT, "node_modules", ".cache", "parcel-world-map", "map-entry.tsx");
+const BUNDLE = join(OUT, "map-bundle.js");
+
+// Public fixtures only.
+const LYSBY = { lat: 55.7716, lon: 12.5017 };
+const CPH = { lat: 55.6761, lon: 12.5766 };
+
+const entrySource = `
+import React from "react";
+import { createRoot } from "react-dom/client";
+import ParcelWorldMap from "@/components/admin/ParcelWorldMap";
+
+const LYSBY = { lat: 55.7716, lon: 12.5017 };
+const markers = [
+  { id: "fixture-a", label: "Public fixture A (Lyngby centre)", lat: 55.7716, lon: 12.5017 },
+  { id: "fixture-b", label: "Public fixture B (Copenhagen centre)", lat: 55.6761, lon: 12.5766 },
+];
+
+const root = createRoot(document.getElementById("root"));
+root.render(React.createElement(ParcelWorldMap, { markers, home: LYSBY }));
+`;
+
+async function main() {
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(ENTRY, entrySource);
+
+  // Bundle the real component with the app's own React and path alias.
+  await build({
+    entryPoints: [ENTRY],
+    bundle: true,
+    outfile: BUNDLE,
+    format: "iife",
+    jsx: "automatic",
+    loader: { ".css": "text" },
+    alias: { "@": ROOT },
+    define: { "process.env.NODE_ENV": '"production"' },
+    logLevel: "silent",
+  });
+
+  const css = readFileSync(join(ROOT, "app", "globals.css"), "utf8");
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DOT-ROADS-01 render proof</title>
+<style>${css}</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="./map-bundle.js"></script>
+</body>
+</html>`;
+  writeFileSync(join(OUT, "index.html"), html);
+
+  const browser = await chromium.launch();
+  const results = [];
+  const check = (name, fn) => {
+    try { fn(); results.push({ name, ok: true }); }
+    catch (error) { results.push({ name, ok: false, error: String(error.message ?? error) }); }
+  };
+
+  for (const [label, width, height] of [["desktop", 840, 900], ["narrow", 390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await page.goto(`file://${join(OUT, "index.html")}`, { waitUntil: "load" });
+    await page.waitForSelector("svg");
+    await page.waitForTimeout(300);
+
+    // Measure rendered geometry of the real component.
+    const geometry = await page.evaluate(() => {
+      const svg = document.querySelector("svg");
+      const streets = svg.querySelector("[data-cph-streets]");
+      const layers = streets ? [...streets.querySelectorAll("[data-osm-road]")].map((path) => {
+        const computed = getComputedStyle(path);
+        return {
+          id: path.getAttribute("data-osm-road"),
+          strokeWidth: computed.strokeWidth,
+          dasharray: computed.strokeDasharray,
+          linecap: computed.strokeLinecap,
+          vectorEffect: path.getAttribute("vector-effect"),
+        };
+      }) : [];
+      const dots = [...svg.querySelectorAll("circle")].map((circle) => ({
+        r: circle.getAttribute("r"),
+        home: circle.getAttribute("data-parcel-home") !== null,
+      }));
+      return {
+        viewBox: svg.getAttribute("viewBox"),
+        streetCount: layers.length,
+        layers,
+        dots,
+        homeDots: dots.filter((d) => d.home).length,
+      };
+    });
+
+    // Checks against the measured, computed (not source) geometry.
+    check(`${label}: overlay renders`, () => {
+      assert.equal(geometry.streetCount, 8, "eight OSM road classes render");
+      assert.ok(geometry.homeDots === 1, "exactly one home dot");
+    });
+    check(`${label}: dotted local streets are visible CSS-pixel strokes`, () => {
+      for (const id of ["residential", "service"]) {
+        const layer = geometry.layers.find((l) => l.id === id);
+        assert.ok(layer, `${id} layer present`);
+        const widthPx = parseFloat(layer.strokeWidth);
+        assert.ok(widthPx >= 0.3 && widthPx <= 3, `${id} stroke width ${layer.strokeWidth} not a visible CSS px value`);
+        assert.match(layer.dasharray, /^[\d.]+px,? [\d.]+px$/, `${id} dasharray ${layer.dasharray} is a rendered dash pattern`);
+        const [dash, gap] = layer.dasharray.split(/,? /).map(parseFloat);
+        assert.ok(gap > dash, `${id} gap ${gap} exceeds dash ${dash}`);
+        assert.equal(layer.linecap, "round", `${id} round linecaps`);
+      }
+    });
+    check(`${label}: arterials are continuous`, () => {
+      for (const id of ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified"]) {
+        const layer = geometry.layers.find((l) => l.id === id);
+        assert.ok(layer, `${id} layer present`);
+        assert.ok(layer.dasharray === "none" || layer.dasharray === "", `${id} has no dash pattern`);
+        const widthPx = parseFloat(layer.strokeWidth);
+        assert.ok(widthPx >= 0.3, `${id} stroke width ${layer.strokeWidth} visible`);
+      }
+    });
+    check(`${label}: non-scaling strokes on all overlay layers`, () => {
+      for (const layer of geometry.layers) {
+        assert.equal(layer.vectorEffect, "non-scaling-stroke", `${layer.id} vector-effect`);
+      }
+    });
+
+    await page.screenshot({ path: join(OUT, `map-${label}.png`) });
+
+    if (label === "desktop") {
+      // Interaction proof on the real component: zoom in, pan right, reset.
+      const before = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
+      await page.click('button[aria-label="Zoom in"]');
+      await page.waitForTimeout(150);
+      const zoomed = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
+      assert.notEqual(zoomed, before, "zoom in changes the viewBox");
+      await page.click('button[aria-label="Pan right"]');
+      await page.waitForTimeout(150);
+      const panned = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
+      assert.notEqual(panned, zoomed, "pan right changes the viewBox");
+      await page.click('button[aria-label="Reset to home"]');
+      await page.waitForTimeout(150);
+      const reset = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
+      assert.equal(reset, before, "home reset restores the initial view");
+      results.push({ name: "interaction: zoom/pan/reset", ok: true });
+      await page.screenshot({ path: join(OUT, "map-desktop-reset.png") });
+    }
+    await page.close();
+  }
+
+  await browser.close();
+  const failed = results.filter((r) => !r.ok);
+  const report = { generatedAt: new Date().toISOString(), results, failed: failed.length };
+  writeFileSync(join(OUT, "report.json"), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report, null, 2));
+  if (failed.length) process.exitCode = 1;
+}
+
+main().catch((error) => { console.error(error); process.exitCode = 1; });

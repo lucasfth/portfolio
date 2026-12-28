@@ -369,9 +369,14 @@ test("rendered AdminPackages shows the map with dots at projected positions when
   assert.ok(Math.abs(Number(circles[0].getAttribute("cy")) - expectedA.y) < 0.01);
   assert.ok(Math.abs(Number(circles[1].getAttribute("cx")) - expectedB.x) < 0.01);
   assert.ok(Math.abs(Number(circles[1].getAttribute("cy")) - expectedB.y) < 0.01);
-  // The street overlay adds a title of its own; the dot titles are the
-  // parcel names, in document order after the overlay.
-  const titles = [...svg.querySelectorAll("title")].map((node) => node.textContent).filter((title) => title !== "Copenhagen street centrelines (Copenhagen Open Data, CC BY)");
+  // The street overlay adds titles of its own (one per OSM road class plus
+  // the municipal core); the dot titles are the parcel names, in document
+  // order after the overlay. The invalid coordinate adds none.
+  const overlayTitles = new Set([
+    "Copenhagen street centrelines (Copenhagen Open Data, CC BY)",
+    ...["service", "residential", "unclassified", "tertiary", "secondary", "primary", "trunk", "motorway"].map((name) => `OSM ${name} roads (© OpenStreetMap contributors, ODbL)`),
+  ]);
+  const titles = [...svg.querySelectorAll("title")].map((node) => node.textContent).filter((title) => !overlayTitles.has(title));
   assert.deepEqual(titles, ["Synthetic shop", "Synthetic shop"]);
   // Legend and attribution are stated; the no-location text is not.
   const text = doc.documentElement.textContent;

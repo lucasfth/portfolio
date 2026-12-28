@@ -20,6 +20,19 @@ async function loadInjectedHandler(routeName) {
   } else {
     source = source.replace(/import \{ (fetch\w+) \} from "@\/lib\/admin\/sources";/, (_, name) => `const ${name} = (...args: unknown[]) => (globalThis as any).__adminFetch(...args);`);
   }
+  // The github route budgets against the shared timeout limits; inline the
+  // real constant values so the compiled harness resolves without the @/ alias.
+  const beforeLimits = source;
+  source = source.replace(/import \{ ([^}]*) \} from "@\/lib\/admin\/timeout-limits\.mjs";/, (_, names) => {
+    const limits = readFileSync(join(repo, "lib/admin/timeout-limits.mjs"), "utf8");
+    return names.split(",").map(name => {
+      const match = limits.match(new RegExp(`export const ${name.trim()} = ([0-9_]+);`));
+      return `const ${name.trim()} = ${match ? match[1] : "0"};`;
+    }).join(" ");
+  });
+  // Either the route imports the limits (and they were inlined) or it does
+  // not; both are valid. Assert no unresolved @/lib/admin/timeout-limits import.
+  assert.doesNotMatch(source, /@\/lib\/admin\/timeout-limits/);
   assert.notEqual(source, afterAuth, `${routeName}: source dependency replacement must apply`);
   const afterFetch = source;
   source = source.replace('from "next/server";', 'from "next/server.js";');
@@ -189,6 +202,43 @@ test("bounded adminUser fails closed when the identity lookup hangs, and clears 
   } finally {
     if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl;
     if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldKey;
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("github route bounds the collector to the client budget remaining after authorization", async () => {
+  const { GITHUB_COLLECTOR_DEADLINE_MS, GITHUB_CLIENT_TIMEOUT_MS } = await import("../lib/admin/timeout-limits.mjs");
+  const ROUTE_MARGIN_MS = 2_000;
+  const { temp, module } = await loadInjectedHandler("github");
+  try {
+    // Mock Date.now so authorization consumes a controlled elapsed time.
+    let now = 1_000_000;
+    const realNow = Date.now;
+    Date.now = () => now;
+    try {
+      globalThis.__adminUser = async () => { now += 5_000; return "online@lucashanson.dk"; };
+      let seenDeadline;
+      globalThis.__adminFetch = async deadlineMs => { seenDeadline = deadlineMs; return { status: "ok" }; };
+      const response = await module.GET(new NextRequest("https://example.test/api/admin/github", { headers: { authorization: "Bearer valid-admin" } }));
+      assert.equal(response.status, 200);
+      // Auth consumed 5s; the collector must be bounded to the remaining
+      // client budget minus the route margin, capped at its nominal deadline.
+      const expected = Math.min(GITHUB_COLLECTOR_DEADLINE_MS, GITHUB_CLIENT_TIMEOUT_MS - 5_000 - ROUTE_MARGIN_MS);
+      assert.equal(seenDeadline, expected, "the collector deadline accounts for authorization elapsed time");
+      // End-to-end: auth + collector + margin must fit the client budget.
+      assert.ok(5_000 + seenDeadline + ROUTE_MARGIN_MS <= GITHUB_CLIENT_TIMEOUT_MS, "auth + collector + margin fits the client budget");
+      // A fast authorization must not lengthen the collector past its nominal
+      // deadline; the cap keeps existing semantics for the normal case.
+      now = 1_000_000;
+      globalThis.__adminUser = async () => { now += 0; return "online@lucashanson.dk"; };
+      await module.GET(new NextRequest("https://example.test/api/admin/github", { headers: { authorization: "Bearer valid-admin" } }));
+      assert.equal(seenDeadline, GITHUB_COLLECTOR_DEADLINE_MS, "fast authorization keeps the collector at its nominal deadline");
+    } finally {
+      Date.now = realNow;
+      delete globalThis.__adminUser;
+      delete globalThis.__adminFetch;
+    }
+  } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 });

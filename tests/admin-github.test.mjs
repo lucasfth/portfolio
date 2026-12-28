@@ -150,6 +150,30 @@ test('cache retries errors and rate limits, caches successes for two minutes, si
   }
 });
 
+test('a tighter concurrent caller is bounded by its own deadline, not the longer shared flight', async () => {
+  const ok = { status: 'ok', coverage: 'complete', limitations: [], groups: [], commits: [], openPulls: [], issues: [], windowHours: 24 };
+  let calls = 0;
+  // The shared flight takes 50ms; it is started under a long budget.
+  const fetchGithub = createGithubCache(async deadlineMs => {
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return { ...ok, seenDeadline: deadlineMs };
+  });
+  const longBudget = fetchGithub(1000);
+  const shortBudget = fetchGithub(10);
+  const [longResult, shortResult] = await Promise.all([longBudget, shortBudget]);
+  // Stampede prevention: the shared flight runs collection only once.
+  assert.equal(calls, 1);
+  // The longer-budget caller succeeds through the shared flight.
+  assert.equal(longResult.status, 'ok');
+  assert.equal(longResult.seenDeadline, 1000);
+  // The tighter concurrent caller settles at its own bound with a bounded
+  // error rather than waiting past its budget or reporting a false success.
+  assert.equal(shortResult.status, 'error');
+  assert.equal(shortResult.coverage, 'unavailable');
+  assert.match(shortResult.message, /remaining budget/);
+});
+
 test('dashboard top-line and panel metadata qualify partial scoped counts', () => {
   const source = readFileSync('components/AdminDashboard.tsx', 'utf8');
   assert.equal((source.match(/github!?\.coverage === "complete" \? "" : "at least "/g) ?? []).length, 2);

@@ -130,8 +130,12 @@ export default function AdminFleetPanel({ token }: { token: string }) {
         }
       })();
     };
-    const load = (force = false) => {
-      if (!alive || document.visibilityState === "hidden") return;
+    const load = (force = false, ignoreHidden = false) => {
+      if (!alive) return;
+      // Automatic reads (bootstrap, poll, focus recovery) skip a hidden tab;
+      // the dashboard's manual Refresh passes ignoreHidden because an explicit
+      // operator read must include Fleet even while the tab is hidden.
+      if (!ignoreHidden && document.visibilityState === "hidden") return;
       // A healthy in-flight read is never duplicated. A resumed focus forces a
       // new read only when the in-flight read is stale: its timeout deadline has
       // passed but the suspended callback has not aborted it, which would
@@ -144,13 +148,19 @@ export default function AdminFleetPanel({ token }: { token: string }) {
       startAttempt();
     };
     const recover = () => { setNow(Date.now()); load(true); };
+    // The dashboard dispatches this when the operator presses Refresh: the
+    // explicit read bypasses the automatic hidden guard but keeps the same
+    // single-flight, supersede and timeout ownership as every other path.
+    const manualRefresh = () => { setNow(Date.now()); load(true, true); };
     load(); const poll = setInterval(() => load(), 30_000); const tick = setInterval(() => setNow(Date.now()), 1_000);
     window.addEventListener("focus", recover);
     document.addEventListener("visibilitychange", recover);
+    window.addEventListener("admin-fleet-refresh", manualRefresh);
     return () => {
       alive = false; controller?.abort(); clearTimeout(timeout); clearInterval(poll); clearInterval(tick);
       window.removeEventListener("focus", recover);
       document.removeEventListener("visibilitychange", recover);
+      window.removeEventListener("admin-fleet-refresh", manualRefresh);
     };
   }, [token]);
   return <FleetView data={data} error={error} now={now} />;

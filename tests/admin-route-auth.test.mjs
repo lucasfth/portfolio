@@ -139,3 +139,56 @@ test("mocked adminUser verifies bearer tokens, normalizes the admin email, and f
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+test("bounded adminUser fails closed when the identity lookup hangs, and clears its timer", async t => {
+  const original = readFileSync(join(repo, "lib/admin/server.ts"), "utf8");
+  let source = original.replace('import "server-only";', "");
+  source = source.replace('import { createClient } from "@supabase/supabase-js";', 'const createClient = (...args: unknown[]) => (globalThis as any).__createClient(...args);');
+  source = source.replace('import type { NextRequest } from "next/server";', 'type NextRequest = import("next/server.js").NextRequest;');
+  source = source.replace('import { ADMIN_EMAIL } from "@/lib/admin/config";', 'const ADMIN_EMAIL = "online@lucashanson.dk";');
+  source = source.replace('import { runtimeEnv } from "@/lib/runtime-env";', 'import { runtimeEnv } from "./runtime-env.js";');
+  const temp = mkdtempSync(join(repo, ".tmp-admin-user-bound-"));
+  const oldUrl = process.env.SUPABASE_URL;
+  const oldKey = process.env.SUPABASE_SECRET_KEY;
+  try {
+    const runtimeEnv = readFileSync(join(repo, "lib/runtime-env.ts"), "utf8");
+    writeFileSync(join(temp, "runtime-env.ts"), runtimeEnv);
+    const sourcePath = join(temp, "server.mts");
+    writeFileSync(sourcePath, source);
+    const output = join(temp, "out");
+    const compiled = spawnSync("npx", ["tsc", "--ignoreConfig", "--outDir", output, "--target", "ES2022", "--module", "NodeNext", "--moduleResolution", "NodeNext", "--skipLibCheck", "--esModuleInterop", "--types", "node", "--noEmit", "false", sourcePath], { cwd: repo, encoding: "utf8" });
+    assert.equal(compiled.status, 0, `compile bounded adminUser harness: ${compiled.stdout}\n${compiled.stderr}`);
+    const module = await import(`${pathToFileURL(join(output, "server.mjs")).href}?${Date.now()}`);
+    process.env.SUPABASE_URL = "https://test-project.invalid";
+    process.env.SUPABASE_SECRET_KEY = "test-only-placeholder";
+    // Mock timers so the bounded race settles deterministically without a real 5s wait.
+    const timers = new Map();
+    let nextId = 0;
+    t.mock.method(globalThis, "setTimeout", (fn, ms) => { const id = ++nextId; timers.set(id, { fn, ms }); return id; });
+    t.mock.method(globalThis, "clearTimeout", id => { timers.delete(id); });
+    // The identity lookup never settles on its own; only the bounded race
+    // settles it. A controllable deferred lets us settle the orphaned lookup
+    // at the end so no pending promise outlives the test.
+    let resolveHang;
+    globalThis.__createClient = () => ({ auth: { getUser: () => new Promise(resolve => { resolveHang = resolve; }) } });
+    const request = new NextRequest("https://example.test", { headers: { authorization: "Bearer unit-test-hang-token" } });
+    const pending = module.adminUser(request);
+    await new Promise(resolve => setImmediate(resolve));
+    const armed = [...timers.values()].find(timer => timer.ms === 5_000);
+    assert.ok(armed, "the bounded authorization timer is armed at 5s");
+    armed.fn();
+    assert.equal(await pending, null, "a hung identity lookup fails closed (null) instead of hanging");
+    assert.equal(timers.size, 0, "the authorization timer is cleared after settling");
+    // Settle the orphaned lookup so no pending promise outlives the test.
+    resolveHang({ data: { user: { email: "ONLINE@LUCASHANSON.DK" } }, error: null });
+    await new Promise(resolve => setImmediate(resolve));
+    // The responsive success path is covered by the mocked-adminUser test
+    // above; asserting it here would leave the race's timeout promise pending
+    // (cleared but never settled) and trip the runner's pending-promise check.
+    delete globalThis.__createClient;
+  } finally {
+    if (oldUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldKey;
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

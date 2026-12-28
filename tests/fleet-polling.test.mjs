@@ -280,6 +280,39 @@ test('a stalled body that ignores abort releases inFlight so later polls can rec
   assert.deepEqual(recovered.props.data, snapshot('Recovered session'));
 });
 
+test('a resumed focus supersedes a stale read whose timeout was suspended past its deadline', async t => {
+  const env = environment(t), panel = component('AdminFleetPanel'); t.after(() => panel.unmount());
+  let now = Date.parse(at);
+  t.mock.method(Date, 'now', () => now);
+  panel.render({ token: 'TEST' });
+  assert.equal(env.requests.length, 1, 'the initial read is in flight');
+  // Advance past the 10s timeout deadline without firing the timeout callback
+  // (a throttled/suspended timer). The in-flight read is now stale.
+  now += 15_000;
+  // Focus resumes: the stale read is superseded and a fresh read starts.
+  env.focus();
+  assert.equal(env.requests.length, 2, 'a resumed focus supersedes a stale read past its deadline');
+  // The superseded read's pending timeout must be cleared so it cannot later
+  // fire and abort the successor's controller through the shared variable.
+  const pendingTimeouts = [...env.timeouts.values()].filter(timer => timer.ms === 10_000);
+  assert.equal(pendingTimeouts.length, 1, 'the superseded read timer is cleared on supersede');
+  // The successor publishes; the stale read resolves late and must not clobber.
+  env.requests[1].resolve(Response.json(snapshot('Successor'))); await settle();
+  assert.equal(env.requests[1].options.signal.aborted, false, 'the successor controller is not aborted by the stale timer');
+  env.requests[0].resolve(Response.json(snapshot('Stale'))); await settle();
+  const view = panel.render({ token: 'TEST' });
+  assert.equal(view.props.data.hosts[0].sessions[0].label, 'Successor', 'the late stale completion cannot clobber the successor');
+});
+
+test('a resumed focus does not duplicate a healthy in-flight read before its deadline', async t => {
+  const env = environment(t), panel = component('AdminFleetPanel'); t.after(() => panel.unmount());
+  panel.render({ token: 'TEST' });
+  assert.equal(env.requests.length, 1, 'the initial read is in flight');
+  // Focus before the 10s deadline: the read is healthy, so it is not duplicated.
+  env.focus();
+  assert.equal(env.requests.length, 1, 'a healthy in-flight read is not duplicated by focus');
+});
+
 test('finance sync leaves panel reads alone and aborts on signout and unmount',async t=>{
  const controllers=[]; const posts=[];
  t.mock.method(globalThis,'fetch',async(url,options)=>{

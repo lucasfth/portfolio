@@ -133,8 +133,12 @@ export async function fetchStocks() {
   return { status: "ok", asOf: new Date().toISOString(), stocks };
 }
 
-export const fetchGithub = createGithubCache(() => collectGithub({
+// A single module-level cache; an optional deadlineMs bounds the collector to
+// the route's remaining client budget after authorization and is forwarded
+// per call. Omitted, the collector uses its own default deadline.
+export const fetchGithub = createGithubCache((deadlineMs?: number) => collectGithub({
     scope: runtimeEnv("GITHUB_ADMIN_SCOPE") === "personal" ? "personal" : "all",
+    ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     request: async (path, body, signal) => {
       const GITHUB_TOKEN = runtimeEnv("GITHUB_ADMIN_TOKEN");
       const response = await fetch(`https://api.github.com${path}`, {

@@ -132,12 +132,12 @@ test("AdminPackages states empty state, unavailable sources and word-emphasised 
 });
 
 // The dashboard owns the stale warning and the not-yet-reported empty state.
-test("AdminDashboard renders Packages above Overnight with stale and empty wording", () => {
+test("AdminDashboard renders Calendar above Packages with stale and empty wording", () => {
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
+  const calendarAt = dashboard.indexOf('eyebrow="Calendar"');
   const packagesAt = dashboard.indexOf('eyebrow="Packages"');
-  const overnightAt = dashboard.indexOf('eyebrow="Overnight"');
-  assert.ok(packagesAt >= 0 && overnightAt >= 0);
-  assert.ok(packagesAt < overnightAt, "Packages panel sits above Overnight");
+  assert.ok(calendarAt >= 0 && packagesAt >= 0);
+  assert.ok(calendarAt < packagesAt, "Calendar panel sits above Packages");
   assert.match(dashboard, /Package tracking has not reported yet\./);
   assert.match(dashboard, /Package data is older than expected/);
   assert.match(dashboard, /from "@\/components\/AdminPackages"/);

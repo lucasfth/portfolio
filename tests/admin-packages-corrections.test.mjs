@@ -17,7 +17,7 @@ test("item 3: packages cadence wording says mail and messages, about every 30 mi
   assert.match(dashboard, /packagesMetaText\(/);
   assert.match(packagesMetaText({ parcels: [{ id: "p" }], droppedParcels: 0 }, "06:30"), / checked /);
   assert.doesNotMatch(packagesMetaText({ parcels: [{ id: "p" }], droppedParcels: 0 }, "06:30"), /collected/);
-  const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('eyebrow="Calendar"'));
+  const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('</Panel>', dashboard.indexOf('eyebrow="Packages"')));
   assert.doesNotMatch(packagesPanel, /collected/);
 });
 
@@ -36,7 +36,7 @@ test("item 4: the board value keeps counts; staleness and source faults move to 
   assert.match(dashboard, /packagesBoardValue\(/);
   assert.match(dashboard, /packagesBoardSub\(/);
   // The sub carries the fault; the value must not double it.
-  const cell = dashboard.slice(dashboard.indexOf('code: "Packages"'), dashboard.indexOf('code: "Calendar"'));
+  const cell = dashboard.slice(dashboard.indexOf('code: "Packages"'), dashboard.indexOf('code: "Overnight"'));
   assert.doesNotMatch(cell, /data older than expected|source unavailable/);
 });
 

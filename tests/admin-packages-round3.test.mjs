@@ -50,6 +50,6 @@ test("round 3 item 2: calendar panel title is \"Today's events\" and the bare wo
   assert.match(dashboard, /title="Today's events"/);
   assert.doesNotMatch(dashboard, /Calendar today/);
   // The panel body prints the row title through the shared function.
-  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
+  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Packages"'));
   assert.match(panel, /calendarTitleText\(calendar\)/);
 });

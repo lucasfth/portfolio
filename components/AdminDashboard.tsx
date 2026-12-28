@@ -812,18 +812,18 @@ export default function AdminDashboard() {
       sub: "github, current open PRs",
     },
     {
+      code: "Calendar", href: "#admin-calendar",
+      state: cs,
+      value: reportsError ? "overnight reports unavailable" : calendar ? calendarCellLabel(calendar) : "not reported yet",
+      sub: "calendar, today",
+    },
+    {
       code: "Packages", href: "#admin-packages",
       // A missing row is a ready state; staleness, a failed read or an
       // unavailable source faults.
       state: ps,
       value: packagesCell,
       sub: packagesBoardSub({ stale: packagesStalled, sources: packagesSources }),
-    },
-    {
-      code: "Calendar", href: "#admin-calendar",
-      state: cs,
-      value: reportsError ? "overnight reports unavailable" : calendar ? calendarCellLabel(calendar) : "not reported yet",
-      sub: "calendar, today",
     },
     {
       code: "Overnight", href: "#admin-overnight",
@@ -887,7 +887,7 @@ export default function AdminDashboard() {
       <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><Button asChild variant="outline"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts\u2026" : "Sync accounts"}</button></Button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
       </div>
       <div hidden={activeTab !== "today"}>
-      <details open className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
+      <details className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
       </div>
       <div className="admin-columns" data-tab={activeTab}>
         <div className="admin-main" hidden={!(["today", "work", "radar"] as string[]).includes(activeTab)}>
@@ -912,32 +912,6 @@ export default function AdminDashboard() {
         </div>
 
         <div hidden={activeTab !== "today"}>
-        <Panel
-          eyebrow="Packages"
-          loadingFields={["Loading parcels", `Waiting for the scan (${packagesCadence})`]}
-          title="Your parcels"
-          state={ps}
-          error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : undefined}
-          meta={
-            packages
-              ? packagesMetaText(
-                  packages,
-                  new Date(packages.generatedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }),
-                )
-              : reportsError ? "--" : `Waiting for the scan (${packagesCadence})`
-          }
-          loading={refreshing && !packages && !reportsLoaded}
-          ready={packages !== null}
-        >
-          {packages ? (
-            <AdminPackages report={packages} />
-          ) : (
-            <EmptyState>
-              {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}
-            </EmptyState>
-          )}
-        </Panel>
-
         <Panel
           eyebrow="Calendar"
           loadingFields={["Loading today's calendar","Waiting for the calendar report"]}
@@ -967,53 +941,31 @@ export default function AdminDashboard() {
         </Panel>
 
         <Panel
-          eyebrow="Overnight"
-          loadingFields={["Loading overnight reports","Waiting for report summaries"]}
-          title={latestNight ? `Night of ${nightLabel(latestNight)}` : "No reports yet"}
-          state={os}
-          error={reportsError}
-          meta={reports === null ? null : `${reportCountText(tonight.length)} tonight`}
-          ready={reports !== null}
+          eyebrow="Packages"
+          loadingFields={["Loading parcels", `Waiting for the scan (${packagesCadence})`]}
+          title="Your parcels"
+          state={ps}
+          error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : undefined}
+          meta={
+            packages
+              ? packagesMetaText(
+                  packages,
+                  new Date(packages.generatedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }),
+                )
+              : reportsError ? "--" : `Waiting for the scan (${packagesCadence})`
+          }
+          loading={refreshing && !packages && !reportsLoaded}
+          ready={packages !== null}
         >
-          {tonight.length === 0 ? (
-            <EmptyState>Nothing ran yet. Reports land automatically from the overnight jobs.</EmptyState>
+          {packages ? (
+            <AdminPackages report={packages} />
           ) : (
-            <div className="space-y-5">
-              {reportKinds.map(({ kind, label }) => {
-                const rows = reportsByKind.get(kind) ?? [];
-                if (rows.length === 0) return null;
-                return (
-                  <div key={kind}>
-                    <p className={`${MONO} mb-3 flex items-baseline justify-between text-[11px] ${TRACK} text-muted-foreground`}>
-                      <span>{label}</span>
-                      <span className="tabular-nums text-muted-foreground/50">{rows.length}</span>
-                    </p>
-                    {rows.map((r) => {
-                      // One shape per row, so a malformed title, summary, line or
-                      // created_at can never crash React or print "Invalid Date".
-                      const text = overnightReportText(r);
-                      return (
-                        <details key={r.id} className="border-b border-border py-3 last:border-b-0">
-                          <summary className="cursor-pointer text-sm font-medium"><span>{text.title}</span>{text.summary ? <span className="mt-1 block text-sm font-normal text-muted-foreground">{text.summary}</span> : null}</summary>
-                          <p className="mt-2 font-mono text-xs text-muted-foreground">{text.reportedAt ? `Reported ${new Date(text.reportedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen" })} · Copenhagen time` : "Report time unavailable"}</p>
-                          {text.lines.length > 0 ? (
-                            <ul className="mt-2 space-y-1">
-                              {text.lines.map((line, idx) => (
-                                <li key={idx} className={`${MONO} text-xs leading-relaxed text-muted-foreground/90`}>
-                                  {line}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : null}
-                        </details>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
+            <EmptyState>
+              {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}
+            </EmptyState>
           )}
         </Panel>
+
         </div>
         <div hidden={activeTab !== "radar"}>
         <Panel
@@ -1112,7 +1064,57 @@ export default function AdminDashboard() {
         </Panel>
         </div>
         </div>
-        <div className="admin-schedule" hidden={activeTab !== "system"}><CronSidebar data={cron} error={cronError} openDetail={openDetail} /></div>
+        <div className="admin-schedule" hidden={activeTab !== "system"}>
+        <Panel
+          eyebrow="Overnight"
+          loadingFields={["Loading overnight reports","Waiting for report summaries"]}
+          title={latestNight ? `Night of ${nightLabel(latestNight)}` : "No reports yet"}
+          state={os}
+          error={reportsError}
+          meta={reports === null ? null : `${reportCountText(tonight.length)} tonight`}
+          ready={reports !== null}
+        >
+          {tonight.length === 0 ? (
+            <EmptyState>Nothing ran yet. Reports land automatically from the overnight jobs.</EmptyState>
+          ) : (
+            <div className="space-y-5">
+              {reportKinds.map(({ kind, label }) => {
+                const rows = reportsByKind.get(kind) ?? [];
+                if (rows.length === 0) return null;
+                return (
+                  <div key={kind}>
+                    <p className={`${MONO} mb-3 flex items-baseline justify-between text-[11px] ${TRACK} text-muted-foreground`}>
+                      <span>{label}</span>
+                      <span className="tabular-nums text-muted-foreground/50">{rows.length}</span>
+                    </p>
+                    {rows.map((r) => {
+                      // One shape per row, so a malformed title, summary, line or
+                      // created_at can never crash React or print "Invalid Date".
+                      const text = overnightReportText(r);
+                      return (
+                        <details key={r.id} className="border-b border-border py-3 last:border-b-0">
+                          <summary className="cursor-pointer text-sm font-medium"><span>{text.title}</span>{text.summary ? <span className="mt-1 block text-sm font-normal text-muted-foreground">{text.summary}</span> : null}</summary>
+                          <p className="mt-2 font-mono text-xs text-muted-foreground">{text.reportedAt ? `Reported ${new Date(text.reportedAt).toLocaleString("en-GB", { timeZone: "Europe/Copenhagen" })} · Copenhagen time` : "Report time unavailable"}</p>
+                          {text.lines.length > 0 ? (
+                            <ul className="mt-2 space-y-1">
+                              {text.lines.map((line, idx) => (
+                                <li key={idx} className={`${MONO} text-xs leading-relaxed text-muted-foreground/90`}>
+                                  {line}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </details>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
+        <CronSidebar data={cron} error={cronError} openDetail={openDetail} />
+        </div>
       </div>
       </div>
       </div>

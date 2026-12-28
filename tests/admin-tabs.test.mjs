@@ -31,7 +31,7 @@ test("hash maps every documented anchor to exactly one tab; unknown and empty fa
     "#admin-github": "work", "#admin-fleet": "work",
     "#admin-radar": "radar",
     "#admin-packages": "today", "#admin-calendar": "today",
-    "#admin-overnight": "today", "#admin-env": "today",
+    "#admin-overnight": "system", "#admin-env": "today",
     "#admin-cron": "system",
   };
   for (const [hash, tab] of Object.entries(expected)) assert.equal(tabForHash(hash), tab, hash);
@@ -54,6 +54,18 @@ test("faults: only state error counts; loading is not a fault", () => {
   const moneyFault = tabFaults([cell("Finance", "error", "y")]);
   assert.equal(moneyFault.money, true);
   assert.equal(moneyFault.today, false);
+  // TODAY-CLEANUP-01: the Overnight report renders in the System schedule
+  // stack, so its fault attributes to System; Calendar and Packages stay on
+  // Today.
+  const overnightFault = tabFaults([cell("Overnight", "error", "y")]);
+  assert.equal(overnightFault.system, true);
+  assert.equal(overnightFault.today, false);
+  const calendarFault = tabFaults([cell("Calendar", "error", "y")]);
+  assert.equal(calendarFault.today, true);
+  assert.equal(calendarFault.system, false);
+  const packagesFault = tabFaults([cell("Packages", "error", "y")]);
+  assert.equal(packagesFault.today, true);
+  assert.equal(packagesFault.system, false);
 });
 
 test("AdminTabs renders one aria-current and a visible fault marker", () => {

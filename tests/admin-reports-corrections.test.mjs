@@ -32,7 +32,7 @@ test("item 2: the Calendar board cell counts lines, and never repeats them via t
   assert.doesNotMatch(dashboard, /calendar \? "reported" : "not reported yet"/);
   // The panel prints the summary only when there are no non-empty string lines to repeat.
   // Round 5: both checks go through calendarText, the agreed source of printable text.
-  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
+  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Packages"'));
   assert.match(panel, /<AgendaList lines=\{calendarText\(calendar\)\} \/>/);
   assert.match(panel, /calendarText\(calendar\)\.length > 0/);
   // Regression: non-string lines (null, number, object) are filtered out;
@@ -47,7 +47,7 @@ test("item 2: the Calendar board cell counts lines, and never repeats them via t
 
 test("item 6: stale data shows with its warning, and a failed refresh shows the previous rows", () => {
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
-  const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('eyebrow="Calendar"'));
+  const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('</Panel>', dashboard.indexOf('eyebrow="Packages"')));
   // Stale data is not hidden behind the warning: the warning rides on the data.
   assert.match(packagesPanel, /ready=\{packages !== null\}/);
   assert.match(packagesPanel, /packagesStalled && packages \? "Package data is older than expected"/);

@@ -66,6 +66,10 @@
 
 .admin-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .admin-main, .admin-context, .admin-schedule { display: grid; gap: 20px; min-width: 0; }
+/* TODAY-SPACING-02: the Today wrapper inside admin-main stacks Calendar and
+   Packages on the same 20px gap. No !important here: the dashboard [hidden]
+   rule stays on top, so hiding the wrapper still removes it from layout. */
+.admin-today-stack { display: grid; gap: 20px; min-width: 0; }
 .admin-panel { border-radius: var(--media-radius); background: var(--color-card); border: 1px solid var(--color-border); min-width: 0; scroll-margin-top: 100px; overflow-wrap: anywhere; }
 .admin-panel-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid var(--color-border); }
 .admin-panel-body { padding: 16px; }

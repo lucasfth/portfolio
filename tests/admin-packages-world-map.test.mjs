@@ -271,7 +271,7 @@ test("AdminPackages renders the map inside the panel with the stated states", ()
   assert.match(source, /parcel\.coords/);
   // The map renders even with zero parcels: it is not inside the
   // report.parcels.length branch.
-  const mapAt = source.indexOf("<ParcelWorldMapSection report={report} />");
+  const mapAt = source.indexOf("<ParcelWorldMapSection report={report} home={home} />");
   const emptyAt = source.indexOf("No parcels right now.");
   assert.ok(mapAt >= 0 && emptyAt >= 0);
   assert.ok(mapAt < emptyAt, "the map section precedes the empty-state branch");
@@ -359,6 +359,7 @@ test("rendered AdminPackages shows the map with dots at projected positions when
   assert.equal(land.getAttribute("fill"), "var(--color-muted)");
   assert.equal(land.getAttribute("stroke"), "var(--color-border)");
   // One dot per validated coordinate, at the projected position, with the
+  // One dot per validated coordinate, at the projected position, with the
   // parcel name as its accessible title. The invalid coordinate adds none.
   const circles = [...svg.querySelectorAll("circle")];
   assert.equal(circles.length, 2);
@@ -368,7 +369,9 @@ test("rendered AdminPackages shows the map with dots at projected positions when
   assert.ok(Math.abs(Number(circles[0].getAttribute("cy")) - expectedA.y) < 0.01);
   assert.ok(Math.abs(Number(circles[1].getAttribute("cx")) - expectedB.x) < 0.01);
   assert.ok(Math.abs(Number(circles[1].getAttribute("cy")) - expectedB.y) < 0.01);
-  const titles = [...svg.querySelectorAll("title")].map((node) => node.textContent);
+  // The street overlay adds a title of its own; the dot titles are the
+  // parcel names, in document order after the overlay.
+  const titles = [...svg.querySelectorAll("title")].map((node) => node.textContent).filter((title) => title !== "Copenhagen street centrelines (Copenhagen Open Data, CC BY)");
   assert.deepEqual(titles, ["Synthetic shop", "Synthetic shop"]);
   // Legend and attribution are stated; the no-location text is not.
   const text = doc.documentElement.textContent;

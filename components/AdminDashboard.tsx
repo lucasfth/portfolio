@@ -370,6 +370,10 @@ export default function AdminDashboard() {
   const [financeRefreshError, setFinanceRefreshError] = useState<string | null>(null);
   const [cron, setCron] = useState<CronPayload | null>(null);
   const [cronError, setCronError] = useState<string | null>(null);
+  // PARCEL-HOME-01: the optional private Home position, delivered through the
+  // authenticated /api/admin/map no-store read. Unset stays null: the map then
+  // opens on the full world frame and no home dot is drawn.
+  const [mapHome, setMapHome] = useState<{ lat: number; lon: number } | null>(null);
   // The URL hash is the source of truth for the active tab; state only
   // caches the read so server and first client render agree (both empty).
   const [hash, setHash] = useState("");
@@ -455,9 +459,20 @@ export default function AdminDashboard() {
     const applyRadar = api("/api/admin/radar", signal).then(applyCurrentResult(requests.current, id, (r: any) => {
       setRadar(previous => retainSuccessfulPayload(previous, r)); setRadarRefreshError(payloadRefreshError(r));
     }));
+    // PARCEL-HOME-01: the optional Home position is read through the same
+    // authenticated route helper, so it is fetched with the operator's Bearer
+    // token and never cached. The route envelope is
+    // { status: "ok", home: { lat, lon } | null }; failure or unset keeps the
+    // default world view. An unchanged payload must not re-trigger the
+    // component's late-arrival recentre, so compare before setting.
+    const applyMap = api("/api/admin/map", signal).then(applyCurrentResult(requests.current, id, (m: any) => {
+      const raw = m && typeof m === "object" && m.home !== undefined ? m.home : null;
+      const home = raw && typeof raw === "object" && Number.isFinite(raw.lat) && Number.isFinite(raw.lon) && raw.lat >= -90 && raw.lat <= 90 && raw.lon >= -180 && raw.lon <= 180 ? { lat: raw.lat, lon: raw.lon } : null;
+      setMapHome(previous => (previous?.lat === home?.lat && previous?.lon === home?.lon ? previous : home));
+    }));
     // A rejection in one source must not leave an unhandled rejection from
     // another: allSettled waits for every source while keeping each result.
-    await Promise.allSettled([applyWeather, applyStocks, applyGithub, applyRadar, applyReports]);
+    await Promise.allSettled([applyWeather, applyStocks, applyGithub, applyRadar, applyReports, applyMap]);
     await privateReads;
     return requests.current.isCurrent(id);
   }, [api, session?.access_token, reports]);
@@ -958,7 +973,7 @@ export default function AdminDashboard() {
           ready={packages !== null}
         >
           {packages ? (
-            <AdminPackages report={packages} />
+            <AdminPackages report={packages} home={mapHome} />
           ) : (
             <EmptyState>
               {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}

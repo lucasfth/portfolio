@@ -61,7 +61,7 @@ test("the calendar title is safe when it is not a string", () => {
 
 test("the Calendar panel renders calendarText once, with no inline type guards, and shows one muted line when empty", () => {
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
-  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Overnight"'));
+  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Calendar"'), dashboard.indexOf('eyebrow="Packages"'));
   assert.match(panel, /calendarText\(calendar\)/);
   // One AgendaList over the agreed text; the reviewer's inline guards are gone.
   assert.match(panel, /<AgendaList lines=\{calendarText\(calendar\)\} \/>/);
@@ -165,7 +165,7 @@ test("the Packages meta line never says 0 parcels for an all-dropped row", () =>
   // row that is 0, so the meta must switch to the drop text instead of
   // claiming "0 parcels".
   const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
-  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('eyebrow="Calendar"'));
+  const panel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf('</Panel>', dashboard.indexOf('eyebrow="Packages"')));
   // The meta line comes from the shared pure helper; the dashboard calls it.
   assert.match(panel, /packagesMetaText\(/, "the Packages panel meta must use the drop text helper");
   // The all-dropped condition lives in the helper the dashboard calls.

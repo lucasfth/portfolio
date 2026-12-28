@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 const dashboard = readFileSync('components/AdminDashboard.tsx', 'utf8');
 
 test('approved finance-first layout precedes compact fleet with no mobile CSS reordering', () => {
-  assert.match(dashboard, /<AdminFinanceWorkspace[\s\S]*FinancePanel[\s\S]*className="admin-main"[\s\S]*AdminFleetPanel[\s\S]*eyebrow="GitHub"[\s\S]*eyebrow="Overnight"[\s\S]*eyebrow="Radar"[\s\S]*className="admin-context"[\s\S]*eyebrow="Market"[\s\S]*eyebrow="Env"[\s\S]*CronSidebar/);
+  // Overnight now lives beside the scheduler in the admin-schedule stack
+  // (System tab), so its marker follows the context column.
+  assert.match(dashboard, /<AdminFinanceWorkspace[\s\S]*FinancePanel[\s\S]*className="admin-main"[\s\S]*AdminFleetPanel[\s\S]*eyebrow="GitHub"[\s\S]*eyebrow="Radar"[\s\S]*className="admin-context"[\s\S]*eyebrow="Market"[\s\S]*eyebrow="Env"[\s\S]*eyebrow="Overnight"[\s\S]*CronSidebar/);
   assert.doesNotMatch(dashboard, /order-[12]|Children\.toArray|content\.map\(\(child/);
   assert.match(dashboard, /href: "#admin-github"/);
   assert.match(dashboard, /href: "#admin-cron"/);

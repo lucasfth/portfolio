@@ -6,8 +6,10 @@
 
 import { trackingUrl, parcelLine, deadlineLabel, carrierLine, packagesDropText } from "@/lib/admin/packages.mjs";
 import type { PackageParcel, PackagesReport } from "@/lib/admin/packages.mjs";
+import { worldMapAttribution, worldMapLegendText, worldMapNoLocationsText } from "@/lib/admin/world-map.mjs";
 import StatusBadge from "@/components/admin/StatusBadge";
 import EmptyState from "@/components/admin/EmptyState";
+import ParcelWorldMap from "@/components/admin/ParcelWorldMap";
 
 const MONO = "font-mono";
 const SOURCES = ["mail", "messages", "reminders"] as const;
@@ -51,6 +53,30 @@ function ParcelRow({ parcel, today }: { parcel: PackageParcel; today: string }) 
   );
 }
 
+// The map always renders inside Packages, even with zero parcels: it shows
+// land only, and the no-location state is said in words below it. Dots come
+// only from validated carrier-scan coordinates; nothing is geocoded and no
+// route is invented.
+function ParcelWorldMapSection({ report }: { report: PackagesReport }) {
+  const located = report.parcels.filter(
+    (parcel): parcel is PackageParcel & { coords: { lat: number; lon: number } } => parcel.coords !== null,
+  );
+  return (
+    <div className="space-y-1.5">
+      <ParcelWorldMap
+        markers={located.map((parcel) => ({
+          id: parcel.id,
+          label: parcel.merchant ?? parcel.carrier ?? "Parcel",
+          lat: parcel.coords.lat,
+          lon: parcel.coords.lon,
+        }))}
+      />
+      <p className="text-xs text-muted-foreground">{located.length === 0 ? worldMapNoLocationsText : worldMapLegendText}</p>
+      <p className="text-[10px] text-muted-foreground">{worldMapAttribution}</p>
+    </div>
+  );
+}
+
 export default function AdminPackages({ report }: { report: PackagesReport | null }) {
   if (!report) return null;
   const unavailable = SOURCES.filter((source) => report.sources[source] !== "ok");
@@ -59,6 +85,7 @@ export default function AdminPackages({ report }: { report: PackagesReport | nul
   const today = cphToday();
   return (
     <div className="space-y-3">
+      <ParcelWorldMapSection report={report} />
       {unavailable.length > 0 ? (
         <p role="status" className="text-sm text-foreground">
           {unavailable.join(", ")} {unavailable.length === 1 ? "source was" : "sources were"} unavailable for this report; the rest is shown.

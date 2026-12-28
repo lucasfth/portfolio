@@ -203,6 +203,20 @@
   --color-amber-300: #f9e2af;
   --color-sky-300: #89dceb;
 
+  /* Map road shades (DOT-ROADS-01): theme-aware hierarchy on the muted
+     land background. Dark mode: light strokes that brighten with road
+     importance; the official municipal core is the brightest. */
+  --color-map-road-service: #585b70;
+  --color-map-road-residential: #6c7086;
+  --color-map-road-unclassified: #7f849c;
+  --color-map-road-tertiary: #9399b2;
+  --color-map-road-secondary: #a6adc8;
+  --color-map-road-primary: #bac2de;
+  --color-map-road-trunk: #cdd6f4;
+  --color-map-road-motorway: #e0e6ff;
+  --color-map-road-core: #f5f7ff;
+  --color-map-water: #2a3a5c;
+
   /* Radii */
   --radius-lg: 1.25rem;
   --radius-xl: 2rem;
@@ -629,6 +643,20 @@
     --color-amber-400: #df8e1d;
     --color-amber-300: #df8e1d;
     --color-sky-300: #04a5e5;
+
+    /* Map road shades (DOT-ROADS-01), light theme: charcoal strokes that
+       darken with road importance on the light land background; the official
+       municipal core is the darkest. */
+    --color-map-road-service: #bcc0cc;
+    --color-map-road-residential: #9ca0b0;
+    --color-map-road-unclassified: #8c91a4;
+    --color-map-road-tertiary: #7c8298;
+    --color-map-road-secondary: #6c728c;
+    --color-map-road-primary: #5c6280;
+    --color-map-road-trunk: #4c5274;
+    --color-map-road-motorway: #3c4268;
+    --color-map-road-core: #2c325c;
+    --color-map-water: #cdd6f4;
   }
 
   ::selection {

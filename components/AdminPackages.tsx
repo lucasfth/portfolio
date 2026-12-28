@@ -6,7 +6,7 @@
 
 import { trackingUrl, parcelLine, deadlineLabel, carrierLine, packagesDropText } from "@/lib/admin/packages.mjs";
 import type { PackageParcel, PackagesReport } from "@/lib/admin/packages.mjs";
-import { worldMapAttribution, worldMapLegendText, worldMapNoLocationsText } from "@/lib/admin/world-map.mjs";
+import { worldMapAttribution, worldMapRoadAttribution, worldMapLegendText, worldMapNoLocationsText } from "@/lib/admin/world-map.mjs";
 import StatusBadge from "@/components/admin/StatusBadge";
 import EmptyState from "@/components/admin/EmptyState";
 import ParcelWorldMap from "@/components/admin/ParcelWorldMap";
@@ -73,7 +73,13 @@ function ParcelWorldMapSection({ report, home }: { report: PackagesReport; home?
         home={home ?? null}
       />
       <p className="text-xs text-muted-foreground">{located.length === 0 ? worldMapNoLocationsText : worldMapLegendText}</p>
-      <p className="text-[10px] text-muted-foreground">{worldMapAttribution}</p>
+      <p className="text-[10px] text-muted-foreground">
+        {worldMapAttribution}
+        {" "}
+        <a href="https://www.openstreetmap.org/copyright" className="underline decoration-dotted" rel="noreferrer">
+          {worldMapRoadAttribution}
+        </a>
+      </p>
     </div>
   );
 }

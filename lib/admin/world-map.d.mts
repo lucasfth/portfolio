@@ -8,6 +8,8 @@ export declare function kilometresPerViewBoxUnit(lat: number): number;
 
 export declare const worldMapAttribution: string;
 
+export declare const worldMapRoadAttribution: string;
+
 export declare const worldMapNoLocationsText: string;
 
 export declare const worldMapLegendText: string;

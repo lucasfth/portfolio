@@ -27,7 +27,7 @@ import {
   screenStroke,
 } from '../lib/admin/map-viewport.mjs';
 import { WORLD_MAP_VIEWBOX } from '../lib/admin/world-map-paths.mjs';
-import { CPH_MAP_VIEWBOX, CPH_STREET_PATH } from '../lib/admin/cph-map.mjs';
+import { CPH_MAP_VIEWBOX, CPH_STREET_PATH, OSM_ROAD_PATH_MOTORWAY, OSM_ROAD_PATH_TRUNK, OSM_ROAD_PATH_PRIMARY, OSM_ROAD_PATH_SECONDARY, OSM_ROAD_PATH_TERTIARY, OSM_ROAD_PATH_UNCLASSIFIED, OSM_ROAD_PATH_RESIDENTIAL, OSM_ROAD_PATH_SERVICE } from '../lib/admin/cph-map.mjs';
 import { mapPoint, kilometresPerViewBoxUnit } from '../lib/admin/world-map.mjs';
 
 const marker = (id, lat, lon) => ({ id, label: id, lat, lon });
@@ -463,33 +463,53 @@ test('markers stay screen-constant at neighbourhood zoom', () => {
 test('the bundled street overlay is aligned with the world frame', () => {
   // The overlay must live in the exact world viewBox coordinate system: its
   // bounding box and geometry are directly comparable with mapPoint output,
-  // and a known public point (Copenhagen centre) lands inside the overlay.
+  // and two known public points (Copenhagen centre, Lyngby-Taarbæk centre)
+  // land inside the overlay. DOT-ROADS-01 widened the overlay to the fixed
+  // BBBike regional bbox (55.55-55.85 N, 12.25-12.70 E), so the bounds are
+  // checked against the REGION, not the old municipality-sized window.
   const [vx, vy, vw, vh] = CPH_MAP_VIEWBOX.split(' ').map(Number);
   assert.ok(vw > 0 && vh > 0);
   // The overlay bounding box sits inside the world frame.
   assert.ok(vx >= 0 && vx + vw <= 720 + 1e-9);
   assert.ok(vy >= 0 && vy + vh <= 379 + 1e-9);
-  // Copenhagen centre (public fixture) projects into the overlay bounds.
-  const cph = mapPoint(12.5766, 55.6761);
-  assert.ok(cph.x >= vx && cph.x <= vx + vw, `x ${cph.x} outside [${vx}, ${vx + vw}]`);
-  assert.ok(cph.y >= vy && cph.y <= vy + vh, `y ${cph.y} outside [${vy}, ${vy + vh}]`);
-  // The overlay is a municipality-sized window: tens of kilometres, not the
-  // whole world and not a single street.
+  // Public fixtures project into the overlay bounds: Copenhagen centre and
+  // the Lyngby-Taarbæk acceptance centre.
+  for (const [name, lon, lat] of [['Copenhagen', 12.5766, 55.6761], ['Lyngby', 12.5017, 55.7716]]) {
+    const point = mapPoint(lon, lat);
+    assert.ok(point.x >= vx && point.x <= vx + vw, `${name} x ${point.x} outside [${vx}, ${vx + vw}]`);
+    assert.ok(point.y >= vy && point.y <= vy + vh, `${name} y ${point.y} outside [${vy}, ${vy + vh}]`);
+  }
+  // The regional overlay is tens of kilometres across: bigger than the old
+  // municipality window, still nowhere near the whole world.
   const kmPerUnit = kilometresPerViewBoxUnit(55.6761);
-  assert.ok(vw * kmPerUnit > 10 && vw * kmPerUnit < 60, `overlay width ${vw * kmPerUnit} km`);
-  // Every path point replays inside the bounding box (alignment proof).
-  const tokens = CPH_STREET_PATH.match(/[Ml]-?\d+(?:\.\d+)? -?\d+(?:\.\d+)?/g) ?? [];
-  let x = 0;
-  let y = 0;
+  assert.ok(vw * kmPerUnit > 10 && vw * kmPerUnit < 120, `overlay width ${vw * kmPerUnit} km`);
+  // Every point of every class path replays inside the combined bounding box
+  // (alignment proof for both the core and the OSM classes).
+  const paths = {
+    core: CPH_STREET_PATH,
+    motorway: OSM_ROAD_PATH_MOTORWAY,
+    trunk: OSM_ROAD_PATH_TRUNK,
+    primary: OSM_ROAD_PATH_PRIMARY,
+    secondary: OSM_ROAD_PATH_SECONDARY,
+    tertiary: OSM_ROAD_PATH_TERTIARY,
+    unclassified: OSM_ROAD_PATH_UNCLASSIFIED,
+    residential: OSM_ROAD_PATH_RESIDENTIAL,
+    service: OSM_ROAD_PATH_SERVICE,
+  };
   let seen = 0;
-  for (const token of tokens) {
-    const command = token[0];
-    const [dx, dy] = token.slice(1).split(' ').map(Number);
-    if (command === 'M') { x = dx; y = dy; }
-    else { x += dx; y += dy; }
-    seen += 1;
-    assert.ok(x >= vx - 1e-3 && x <= vx + vw + 1e-3, `point ${seen} x ${x} outside overlay`);
-    assert.ok(y >= vy - 1e-3 && y <= vy + vh + 1e-3, `point ${seen} y ${y} outside overlay`);
+  for (const [label, path] of Object.entries(paths)) {
+    const tokens = path.match(/[Ml]-?\d+(?:\.\d+)? -?\d+(?:\.\d+)?/g) ?? [];
+    let x = 0;
+    let y = 0;
+    for (const token of tokens) {
+      const command = token[0];
+      const [dx, dy] = token.slice(1).split(' ').map(Number);
+      if (command === 'M') { x = dx; y = dy; }
+      else { x += dx; y += dy; }
+      seen += 1;
+      assert.ok(x >= vx - 1e-3 && x <= vx + vw + 1e-3, `${label} point x ${x} outside overlay`);
+      assert.ok(y >= vy - 1e-3 && y <= vy + vh + 1e-3, `${label} point y ${y} outside overlay`);
+    }
   }
   assert.ok(seen > 1000, 'the overlay carries real geometry');
 });
@@ -536,14 +556,33 @@ test('zoom never goes beyond the world bounds', () => {
 test('street and land strokes are non-scaling at neighbourhood zoom', () => {
   // vectorEffect="non-scaling-stroke" keeps strokes at a constant screen
   // width regardless of viewBox scale. The component applies it to the land
-  // path, the street overlay, the dots and the home dot.
+  // path, the OSM road classes (one per path element in the map callback),
+  // the Copenhagen core, the dots and the home dot.
   const source = readFileSync('components/admin/ParcelWorldMap.tsx', 'utf8');
-  // Count non-scaling-stroke applications: land, streets, dots, home.
+  // Count non-scaling-stroke applications in the source: land, the OSM road
+  // map callback (one), the Copenhagen core, dots, home = 5 (the 6th match
+  // is the explanatory comment above DOTTED_DASH).
   const count = (source.match(/vectorEffect="non-scaling-stroke"/g) ?? []).length;
-  assert.equal(count, 4, 'land, streets, dots and home dot all use non-scaling strokes');
+  assert.ok(count >= 5, `land, OSM roads, core, dots and home dot all use non-scaling strokes (found ${count})`);
   // The screen-constant radius functions are used for dot and home radii.
   assert.match(source, /screenRadius\(4/);
   assert.match(source, /screenRadius\(5/);
-  assert.match(source, /screenStroke\(0\.6/);
-  assert.match(source, /screenStroke\(0\.5/);
+  // DOT-ROADS-01 review: with vectorEffect="non-scaling-stroke" the
+  // strokeWidth attribute is in SCREEN CSS pixels, so the component uses
+  // literal CSS pixel widths (no screenStroke conversion) for every
+  // non-scaling stroke; only circle radii keep the viewBox conversion.
+  assert.match(source, /const landStroke = 0\.5;/);
+  assert.match(source, /const dotStroke = 1;/);
+  assert.match(source, /const homeStroke = 1\.5;/);
+  assert.match(source, /strokeWidth=\{road\.width\}/);
+  assert.match(source, /strokeWidth=\{0\.9\}/);
+  // No screenStroke conversion feeds a non-scaling stroke width any more.
+  assert.doesNotMatch(source, /strokeWidth=\{screenStroke\(/);
+  // DOT-ROADS-01 review: local streets (residential, service) are DOTTED
+  // with round caps; arterials stay continuous for orientation.
+  assert.match(source, /dotted: true/);
+  assert.match(source, /strokeLinecap=\{road\.dotted \? "round" : undefined\}/);
+  assert.match(source, /strokeDasharray=\{road\.dotted \? DOTTED_DASH : undefined\}/);
+  // The official municipal core is drawn with the strongest shade.
+  assert.match(source, /data-cph-core/);
 });

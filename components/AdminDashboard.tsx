@@ -887,7 +887,7 @@ export default function AdminDashboard() {
       <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><Button asChild variant="outline"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts\u2026" : "Sync accounts"}</button></Button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
       </div>
       <div hidden={activeTab !== "today"}>
-      <details className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
+      <details open className="admin-panel mb-5 p-4"><summary className="mb-3 cursor-pointer text-sm font-medium">Source health and section shortcuts</summary><Board cells={cells} /><p className="mt-3 text-xs text-muted-foreground">Unavailable or partial sources retain their last successful data. Sync is the last read attempt, not proof every source succeeded.</p></details>
       </div>
       <div className="admin-columns" data-tab={activeTab}>
         <div className="admin-main" hidden={!(["today", "work", "radar"] as string[]).includes(activeTab)}>
@@ -911,7 +911,7 @@ export default function AdminDashboard() {
         </Panel>
         </div>
 
-        <div hidden={activeTab !== "today"}>
+        <div className="admin-today-stack" hidden={activeTab !== "today"}>
         <Panel
           eyebrow="Calendar"
           loadingFields={["Loading today's calendar","Waiting for the calendar report"]}

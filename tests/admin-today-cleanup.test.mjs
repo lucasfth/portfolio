@@ -10,8 +10,10 @@ import { resolveSharedAdminModule } from "./helpers/shared-admin-modules.mjs";
 
 // TODAY-CLEANUP-01 regression: the Today tab keeps Calendar above Packages,
 // the whole Overnight report moves to the System schedule stack next to the
-// scheduler, the source health board stays available but collapsed, #admin-
-// overnight deep-links to System, and the column stacks share one gap.
+// scheduler, #admin-overnight deep-links to System, and the column stacks
+// share one gap. TODAY-SPACING-02 updates: the source health board is open
+// by default (still a native collapsible details) and the Calendar/Packages
+// wrapper is an explicit 20px stack of its own.
 
 const dashboard = readFileSync("components/AdminDashboard.tsx", "utf8");
 const css = readFileSync("app/globals.css", "utf8");
@@ -22,8 +24,9 @@ test("Today renders Calendar before Packages, both inside the today wrapper", ()
   const packagesAt = dashboard.indexOf('eyebrow="Packages"');
   assert.ok(calendarAt >= 0 && packagesAt >= 0);
   assert.ok(calendarAt < packagesAt, "Calendar panel sits above Packages");
-  // Both panels stay inside the same hidden today wrapper in the main column.
-  const todayStart = dashboard.indexOf('<div hidden={activeTab !== "today"}>', packagesAt - 2000);
+  // Both panels stay inside the same hidden today wrapper in the main column;
+  // TODAY-SPACING-02 styles that wrapper as an explicit stack.
+  const todayStart = dashboard.indexOf('<div className="admin-today-stack" hidden={activeTab !== "today"}>', packagesAt - 2000);
   assert.ok(todayStart >= 0 && todayStart < calendarAt);
   const todayBlock = dashboard.slice(todayStart, dashboard.indexOf("</div>", packagesAt));
   assert.match(todayBlock, /eyebrow="Calendar"/);
@@ -47,7 +50,7 @@ test("the entire Overnight report renders in the System schedule stack before Cr
   assert.match(scheduleBlock, /Nothing ran yet\. Reports land automatically from the overnight jobs\./);
   // The today main column no longer carries the report: between the main
   // column's today wrapper and the schedule stack there is no reportKinds map.
-  const mainTodayStart = dashboard.indexOf('<div hidden={activeTab !== "today"}>', dashboard.indexOf('className="admin-main"'));
+  const mainTodayStart = dashboard.indexOf('<div className="admin-today-stack" hidden={activeTab !== "today"}>', dashboard.indexOf('className="admin-main"'));
   const between = dashboard.slice(mainTodayStart, scheduleStart);
   assert.doesNotMatch(between, /reportKinds\.map/, "the report left the main column");
   assert.doesNotMatch(between, /eyebrow="Overnight"/, "no Overnight panel in the main column");
@@ -82,9 +85,12 @@ test("#admin-overnight deep-links to System and the report element lives there",
   assert.deepEqual(overnightOnly, { today: false, money: false, work: false, radar: false, system: true });
 });
 
-test("the source health board stays available but collapsed by default", () => {
-  assert.match(dashboard, /<details className="admin-panel mb-5 p-4"><summary[^>]*>Source health and section shortcuts<\/summary><Board cells=\{cells\} \/>/);
-  assert.doesNotMatch(dashboard, /<details open[^>]*>[\s\S]*?Source health and section shortcuts/, "collapsed by default");
+test("the source health board stays available and open by default, still a native collapsible details", () => {
+  assert.match(dashboard, /<details open className="admin-panel mb-5 p-4"><summary[^>]*>Source health and section shortcuts<\/summary><Board cells=\{cells\} \/>/);
+  // TODAY-SPACING-02: open by default, but it stays a native details the user
+  // can collapse, and the report-row details on System stay collapsed.
+  assert.match(dashboard, /<details open[^>]*>[\s\S]*?Source health and section shortcuts/, "open by default");
+  assert.match(dashboard, /<details key=\{r\.id\} className="border-b border-border py-3/, "report rows stay collapsible");
   // The board block is inside the today wrapper only, so no other tab shows it.
   const boardStart = dashboard.indexOf("Source health and section shortcuts");
   const boardBlockStart = dashboard.lastIndexOf('<div hidden={activeTab !== "today"}>', boardStart);
@@ -102,6 +108,11 @@ test("adjacent panels share the existing 20px grid gap and hidden wrappers leave
   // One gap value for the column stacks and the columns container alike.
   assert.match(css, /\.admin-columns \{ display: grid; grid-template-columns: minmax\(0, 1fr\); gap: 20px/);
   assert.match(css, /\.admin-main, \.admin-context, \.admin-schedule \{ display: grid; gap: 20px; min-width: 0; \}/);
+  // TODAY-SPACING-02: the Today wrapper stacks Calendar and Packages on the
+  // same gap, and [hidden] still wins because the dashboard rule is !important.
+  assert.match(css, /\.admin-today-stack \{ display: grid; gap: 20px; min-width: 0; \}/);
+  assert.match(css, /\.admin-dashboard \[hidden\] \{ display: none !important; \}/);
+  assert.match(dashboard, /<div className="admin-today-stack" hidden=\{activeTab !== "today"\}>/);
   // No per-panel margin spacing was reintroduced on the Today panels.
   const packagesPanel = dashboard.slice(dashboard.indexOf('eyebrow="Packages"'), dashboard.indexOf("</Panel>", dashboard.indexOf('eyebrow="Packages"')));
   assert.doesNotMatch(packagesPanel, /className="[^"]*\bmb-\d/, "panel frames carry no manual bottom margin");

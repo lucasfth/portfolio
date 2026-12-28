@@ -7,6 +7,10 @@ export type PackageParcel = {
   eta: { from: string; to: string } | null;
   pickup: { place: string | null; address: string | null; deadline: string | null } | null;
   lastUpdate: string;
+  // Optional carrier-scan coordinates, normalised by latestPackages: the
+  // validated { lat, lon } or null. Invalid or absent coords read as null;
+  // the parcel itself is never dropped over a bad coordinate.
+  coords: { lat: number; lon: number } | null;
 };
 
 export type PackagesReport = {

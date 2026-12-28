@@ -642,3 +642,53 @@ test('fleet polling skips hidden tabs, ages retained observations immediately on
   assert.equal(env.requests.length, 3, 'listeners removed on unmount');
   assert.equal(env.intervals.size, 0); assert.equal(env.timeouts.size, 0);
 });
+
+test('manual dashboard refresh requests fleet even while hidden; automatic hidden guard stays intact', async t => {
+  const env = environment(t), dash = dashboard(), tree = reconcile();
+  t.after(() => { tree.unmount(); dash.app.unmount(); });
+  env.setVisibility('hidden');
+  dash.app.render(); await settle();
+  const first = dash.render(); tree.render(first);
+  assert.equal(env.requests.length, 0, 'hidden automatic bootstrap starts no fleet read');
+  const button = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.ok(button, 'the manual Refresh button is present');
+  // Regression: the real Refresh handler never requested Fleet and the panel's
+  // automatic bootstrap/poll skip a hidden tab, so an explicit refresh left the
+  // panel on "Checking" while every other source updated.
+  void button.props.onClick();
+  const during = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.equal(during.props.disabled, true, 'manual refresh shows the spinner');
+  assert.equal(env.requests.length, 1, 'the manual refresh requests fleet even while the tab is hidden');
+  assert.equal(env.requests[0].options.headers.Authorization, 'Bearer OLD');
+  await settle();
+  const after = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.equal(after.props.disabled, false, 'the manual refresh completes');
+  const received = snapshot();
+  env.requests[0].resolve(Response.json(received)); await settle();
+  const view = tree.render(first);
+  assert.deepEqual(view.props.data, received, 'the manual fleet read leaves Checking');
+  assert.equal(view.props.error, false);
+  env.poll(); env.focus();
+  assert.equal(env.requests.length, 1, 'hidden poll and focus add no reads after the manual read');
+});
+
+test('manual dashboard refresh forces a fresh fleet read while visible without duplicating a healthy in-flight read', async t => {
+  const env = environment(t), dash = dashboard(), tree = reconcile();
+  t.after(() => { tree.unmount(); dash.app.unmount(); });
+  dash.app.render(); await settle();
+  const first = dash.render(); tree.render(first);
+  assert.equal(env.requests.length, 1, 'the visible automatic bootstrap starts a fleet read');
+  const button = find(dash.app.render(), n => n.type === 'button' && n.props['data-primary'] !== undefined);
+  assert.ok(button, 'the manual Refresh button is present');
+  void button.props.onClick();
+  assert.equal(env.requests.length, 1, 'manual refresh does not duplicate a healthy in-flight fleet read');
+  env.requests[0].resolve(Response.json(snapshot())); await settle();
+  void button.props.onClick();
+  assert.equal(env.requests.length, 2, 'manual refresh requests a fresh fleet read once the previous one settled');
+  assert.equal(env.requests[1].options.headers.Authorization, 'Bearer OLD');
+  const updated = snapshot('Manual session', '2026-10-29T10:01:00.000Z');
+  env.requests[1].resolve(Response.json(updated)); await settle();
+  const view = tree.render(first);
+  assert.equal(view.props.error, false);
+  assert.deepEqual(view.props.data, updated);
+});

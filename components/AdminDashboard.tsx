@@ -549,6 +549,10 @@ export default function AdminDashboard() {
     readOnlyBusy.current = id;
     refreshingId.current = id;
     setRefreshing(true);
+    // The operator's explicit read includes Fleet. The fleet panel owns its
+    // single-flight, timeout and token cancellation; this trigger bypasses its
+    // automatic hidden guard so an explicit Refresh never leaves it on Checking.
+    window.dispatchEvent(new Event("admin-fleet-refresh"));
     try {
       const current = await loadAll({ id, signal });
       if (current) setLastSync(cphNow());

@@ -36,7 +36,7 @@
     "@vercel/og": "^1.0.3",
     "@vinext/cloudflare": "^1.5.1",
     "ascii-reveal": "github:quanhoangindex/ascii-reveal",
-    "botid": "^1.5.13",
+    "botid": "^1.5.17",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "compromise": "14.20.0",

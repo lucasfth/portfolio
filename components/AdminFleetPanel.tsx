@@ -79,32 +79,72 @@ export default function AdminFleetPanel({ token }: { token: string }) {
   useEffect(() => {
     let alive = true; let inFlight = false; let controller: AbortController | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
+    // Attempt ownership: each read captures its generation and the instant its
+    // timeout should have fired. A resumed focus supersedes a read only when
+    // that deadline has passed without the callback running (the tab was
+    // throttled and the timeout is suspended); a healthy in-flight read is left
+    // alone so focus and the poll never overlap I/O. The superseded read's late
+    // completion and timer cleanup are ignored because its generation is stale.
+    let generation = 0; let attemptDeadline = 0;
+    const READ_TIMEOUT_MS = 10_000;
     // Same operator: token renewal restarts I/O, not the retained observation/error.
     setNow(Date.now());
-    const load = async () => {
-      if (!alive || inFlight || document.visibilityState === "hidden") return; inFlight = true;
-      controller = new AbortController(); timeout = setTimeout(() => controller?.abort(), 10_000);
+    const startAttempt = () => {
+      const mine = ++generation;
+      inFlight = true;
+      attemptDeadline = Date.now() + READ_TIMEOUT_MS;
+      // Capture this attempt's controller and timer in locals so its timeout
+      // aborts only its own controller. A superseded attempt's timer, if it is
+      // still pending, must not reach through the shared variable to abort the
+      // successor; the superseded timer is cleared on supersede below.
+      const ownController = new AbortController();
+      controller = ownController;
+      const ownTimeout = setTimeout(() => ownController.abort(), READ_TIMEOUT_MS);
+      timeout = ownTimeout;
       // A stalled body read can ignore the abort signal, so race it against
-      // the signal to guarantee the read settles and inFlight is released.
+      // the signal to guarantee the read settles and the attempt is released.
       const aborted = new Promise<never>((_, reject) => {
-        const onAbort = () => reject(controller?.signal.reason ?? new DOMException("Aborted", "AbortError"));
-        if (controller?.signal.aborted) onAbort();
-        else controller?.signal.addEventListener("abort", onAbort, { once: true });
+        const onAbort = () => reject(ownController.signal.reason ?? new DOMException("Aborted", "AbortError"));
+        if (ownController.signal.aborted) onAbort();
+        else ownController.signal.addEventListener("abort", onAbort, { once: true });
       });
-      try {
-        const response = await Promise.race([
-          fetch("/api/admin/fleet", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal }),
-          aborted,
-        ]);
-        if (!response.ok) throw new Error("Unavailable");
-        const text = await Promise.race([response.text(), aborted]);
-        if (text.length > 256 * 1024) throw new Error("Unavailable");
-        const next = validateFleet(JSON.parse(text)); if (alive) { setData(next); setError(false); }
-      } catch { if (alive) setError(true); }
-      finally { clearTimeout(timeout); inFlight = false; }
+      void (async () => {
+        try {
+          const response = await Promise.race([
+            fetch("/api/admin/fleet", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: ownController.signal }),
+            aborted,
+          ]);
+          if (!response.ok) throw new Error("Unavailable");
+          const text = await Promise.race([response.text(), aborted]);
+          if (text.length > 256 * 1024) throw new Error("Unavailable");
+          const next = validateFleet(JSON.parse(text));
+          // Only the owning generation may publish; a superseded read cannot
+          // clobber the successor's observation or error.
+          if (alive && mine === generation) { setData(next); setError(false); }
+        } catch {
+          if (alive && mine === generation) setError(true);
+        } finally {
+          // Release the attempt's timer and the in-flight guard only while this
+          // generation still owns them; a superseded read leaves them to its successor.
+          if (mine === generation) { clearTimeout(ownTimeout); inFlight = false; }
+        }
+      })();
     };
-    const recover = () => { setNow(Date.now()); void load(); };
-    void load(); const poll = setInterval(() => void load(), 30_000); const tick = setInterval(() => setNow(Date.now()), 1_000);
+    const load = (force = false) => {
+      if (!alive || document.visibilityState === "hidden") return;
+      // A healthy in-flight read is never duplicated. A resumed focus forces a
+      // new read only when the in-flight read is stale: its timeout deadline has
+      // passed but the suspended callback has not aborted it, which would
+      // otherwise leave the panel on "Checking" until the delayed timeout runs.
+      if (inFlight && !force) return;
+      if (inFlight && force && Date.now() < attemptDeadline) return;
+      // Superseding: abort the stale read and clear its pending timer so the
+      // stale timeout cannot later fire and abort the successor's controller.
+      if (force) { controller?.abort(); clearTimeout(timeout); }
+      startAttempt();
+    };
+    const recover = () => { setNow(Date.now()); load(true); };
+    load(); const poll = setInterval(() => load(), 30_000); const tick = setInterval(() => setNow(Date.now()), 1_000);
     window.addEventListener("focus", recover);
     document.addEventListener("visibilitychange", recover);
     return () => {

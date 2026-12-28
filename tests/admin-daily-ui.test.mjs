@@ -26,6 +26,7 @@ const sidebarResolve = resolveSharedAdminModule(sidebarRequire, React, id =>
 );
 sidebarMod.require = id =>
   id === "@/lib/admin/tabs.mjs" ? sidebarRequire(process.cwd() + "/lib/admin/tabs.mjs")
+    : id === "@/lib/admin/sidebar-nav-keys.mjs" ? sidebarRequire(process.cwd() + "/lib/admin/sidebar-nav-keys.mjs")
     : id.startsWith("@/") ? (sidebarResolve(id) ?? {})
     : sidebarRequire(id);
 sidebarMod._compile(sidebarCode, sidebarFile);

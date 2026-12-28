@@ -341,6 +341,9 @@ export default function AdminDashboard() {
   const openDetail = useCallback((detail: AdminDetail, opener: HTMLElement) => { setDetailOpener(opener); setSelectedDetail(detail); }, []);
   const closeDetail = useCallback(() => setSelectedDetail(null), []);
   const hydrated = useRef(false);
+  // Stable outside-pane anchor the sidepane keyboard handler can focus on
+  // Escape when the pre-entry control is gone.
+  const sidebarEscapeRef = useRef<HTMLDivElement>(null);
   const requests = useRef(createRequestCoordinator());
   const financeSync = useRef<AbortController | null>(null);
   const operatorId = useRef<string | null>(null);
@@ -874,8 +877,8 @@ export default function AdminDashboard() {
       </div>
 
       <div className="admin-shell">
-      <AdminTabs active={activeTab} lines={tabLines} faults={tabFaultsMap} />
-      <div className="admin-content">
+      <AdminTabs active={activeTab} lines={tabLines} faults={tabFaultsMap} escapeTargetRef={sidebarEscapeRef} />
+      <div className="admin-content" ref={sidebarEscapeRef} tabIndex={-1} data-sidebar-escape-target="">
       <div hidden={activeTab !== "money"}>
       <AdminFinanceWorkspace finance={finance} overview={<><FinancePanel finance={finance} error={financeRefreshError ?? financeError} refreshing={refreshing} openDetail={openDetail} /><div className="mt-3 flex flex-wrap items-center gap-4"><Button asChild variant="outline"><button type="button" disabled={syncingFinance} onClick={() => void syncFinance()} className="admin-toolbar-button">{syncingFinance ? "Syncing accounts\u2026" : "Sync accounts"}</button></Button><p className="text-xs text-muted-foreground">Refresh reads saved sources. Sync accounts runs the existing bank/broker pipeline; it can take four minutes.</p></div></>} />
       </div>

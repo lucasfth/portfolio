@@ -27,7 +27,7 @@ import { fetchJsonWithRetry } from "@/lib/admin/fetch-json-with-retry.mjs";
 import { startReportsRead } from "@/lib/admin/reports-read.mjs";
 import { applyCurrentResult } from "@/lib/admin/apply-current-result.mjs";
 import { GITHUB_CLIENT_TIMEOUT_MS } from "@/lib/admin/timeout-limits.mjs";
-import { createRequestCoordinator, githubRefreshErrorFor, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
+import { createRequestCoordinator, githubRefreshErrorFor, githubFailure, weatherFailure, weatherRefreshErrorFor, weatherExpired, payloadRefreshError, retainSuccessfulPayload } from "@/lib/admin/dashboard-state.mjs";
 import AdminDetailDialog, { type AdminDetail } from "@/components/AdminDetailDialog";
 import { stockDetail, weatherDetail, financeDetail, scheduledJobDetail, saxoSourceStatus } from "@/lib/admin/detail-content.mjs";
 import { radarEditionStale } from "@/lib/radar/publication";
@@ -403,13 +403,22 @@ export default function AdminDashboard() {
         const result = await fetchJsonWithRetry(path, { signal, headers: { Authorization: `Bearer ${session.access_token}` } }, path === "/api/admin/weather" ? { attempts: 1 } : githubOptions);
         const body = result.body as { status?: unknown } | null;
         // Keep GitHub error metadata separate from the retained successful payload.
-        if (path === "/api/admin/github" && result.response.ok && body?.status === "error") return result.body;
+        if (path === "/api/admin/github") {
+          // Browser-to-own-route diagnostic: classify the transport failure as
+          // HTTP status, timeout or network. The payload carries status:error so
+          // retainSuccessfulPayload keeps the last good data while the panel shows
+          // a safe, secret-free category message.
+          if (!result.response.ok) return githubFailure("http");
+          if (body?.status === "error") return result.body;
+          return result.response.ok && body?.status === "ok" ? result.body : null;
+        }
         if (path === "/api/admin/weather") {
           if (!result.response.ok) return weatherFailure([401,403].includes(result.response.status) ? "access-denied" : "request-http");
           if (body?.status !== "ok") return weatherFailure(body?.status === "error" ? (result.body as WeatherPayload).category : "provider-shape");
         }
         return result.response.ok && body?.status === "ok" ? result.body : null;
       } catch (error) {
+        if (path === "/api/admin/github") return githubFailure(error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
         if (path === "/api/admin/weather") return weatherFailure(error instanceof Error && error.name === "TimeoutError" ? "request-timeout" : error instanceof SyntaxError ? "provider-shape" : "transport");
         return null;
       }

@@ -109,6 +109,7 @@ export type GithubGroup = {
 export type GithubPayload = {
   status: "ok" | "error";
   message?: string;
+  category?: 'http' | 'timeout' | 'network';
   coverage: "complete" | "partial" | "unavailable";
   scope?: 'personal' | 'all';
   limitations?: string[];

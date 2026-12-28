@@ -84,10 +84,21 @@ export default function AdminFleetPanel({ token }: { token: string }) {
     const load = async () => {
       if (!alive || inFlight || document.visibilityState === "hidden") return; inFlight = true;
       controller = new AbortController(); timeout = setTimeout(() => controller?.abort(), 10_000);
+      // A stalled body read can ignore the abort signal, so race it against
+      // the signal to guarantee the read settles and inFlight is released.
+      const aborted = new Promise<never>((_, reject) => {
+        const onAbort = () => reject(controller?.signal.reason ?? new DOMException("Aborted", "AbortError"));
+        if (controller?.signal.aborted) onAbort();
+        else controller?.signal.addEventListener("abort", onAbort, { once: true });
+      });
       try {
-        const response = await fetch("/api/admin/fleet", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal });
+        const response = await Promise.race([
+          fetch("/api/admin/fleet", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal }),
+          aborted,
+        ]);
         if (!response.ok) throw new Error("Unavailable");
-        const text = await response.text(); if (text.length > 256 * 1024) throw new Error("Unavailable");
+        const text = await Promise.race([response.text(), aborted]);
+        if (text.length > 256 * 1024) throw new Error("Unavailable");
         const next = validateFleet(JSON.parse(text)); if (alive) { setData(next); setError(false); }
       } catch { if (alive) setError(true); }
       finally { clearTimeout(timeout); inFlight = false; }

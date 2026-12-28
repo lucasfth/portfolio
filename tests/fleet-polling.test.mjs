@@ -228,6 +228,58 @@ test('same mounted panel preserves data and existing error across token effect r
   assert.deepEqual(failed.props.data, received); assert.equal(failed.props.error, true);
 });
 
+test('stalled response body that ignores abort does not leave the panel stuck checking', async t => {
+  const env = environment(t), panel = component('AdminFleetPanel'); t.after(() => panel.unmount());
+  // fetch resolves with a 200 response whose body never settles and ignores abort.
+  const stalledResponse = { ok: true, status: 200, text: () => new Promise(() => {}) };
+  t.mock.method(globalThis, 'fetch', async () => { const request = { url: '/api/admin/fleet', options: { cache: 'no-store' } }; env.requests.push(request); return stalledResponse; });
+  panel.render({ token: 'TEST' });
+  // The initial read is in flight and the 10s client timeout is armed.
+  assert.equal(env.requests.length, 1);
+  const fleetTimeout = [...env.timeouts.values()].find(timer => timer.ms === 10_000);
+  assert.ok(fleetTimeout, 'the 10s client timeout is armed');
+  // Fire the timeout: the controller aborts, but a body read that ignores abort
+  // would never settle, leaving inFlight stuck and the panel on Checking forever.
+  fleetTimeout.fn();
+  await settle();
+  const stuck = panel.render({ token: 'TEST' });
+  // With the fix, the body read races the abort and the read settles as a
+  // failure; the panel leaves Checking and a later poll can start again.
+  assert.equal(stuck.props.data, null);
+  assert.equal(stuck.props.error, true, 'the stalled body must settle as an error, not hang on Checking');
+});
+
+test('a stalled body that ignores abort releases inFlight so later polls can recover', async t => {
+  const env = environment(t), panel = component('AdminFleetPanel'); t.after(() => panel.unmount());
+  // First read: a 200 response whose body never settles and ignores abort.
+  // Later reads are controllable so the recovery path can be exercised.
+  const stalledResponse = { ok: true, status: 200, text: () => new Promise(() => {}) };
+  let call = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    const request = { url: '/api/admin/fleet', options: { cache: 'no-store' }, resolve: null, reject: null };
+    env.requests.push(request);
+    const promise = new Promise((resolve, reject) => { request.resolve = resolve; request.reject = reject; });
+    if (call++ === 0) { request.resolve(stalledResponse); }
+    return promise;
+  });
+  panel.render({ token: 'TEST' });
+  assert.equal(env.requests.length, 1);
+  // Fire the 10s timeout so the stalled read settles as an error.
+  [...env.timeouts.values()].find(timer => timer.ms === 10_000).fn();
+  await settle();
+  assert.equal(panel.render({ token: 'TEST' }).props.error, true);
+  // inFlight must be released: the next poll starts a fresh read instead of
+  // being skipped by a stuck inFlight guard (the permanent-stuck failure mode).
+  env.poll();
+  assert.equal(env.requests.length, 2, 'a later poll must start after the stalled read settles');
+  // The recovered read succeeds and clears the error.
+  env.requests[1].resolve(Response.json(snapshot('Recovered session')));
+  await settle();
+  const recovered = panel.render({ token: 'TEST' });
+  assert.equal(recovered.props.error, false);
+  assert.deepEqual(recovered.props.data, snapshot('Recovered session'));
+});
+
 test('finance sync leaves panel reads alone and aborts on signout and unmount',async t=>{
  const controllers=[]; const posts=[];
  t.mock.method(globalThis,'fetch',async(url,options)=>{
@@ -299,6 +351,68 @@ test('weather refresh callback retains last good data and renders safe categorie
  }
  reply={response:{ok:true,status:200},body:{status:'ok',updated:at,current:{desc:'Synthetic recovered',temp:9,feels:8,wind:10,precip:0,bike:true,waterproof:false},today:{mint:3,max:9,uv:1,sunrise:'08:00',sunset:'17:00',precipHours:0}}};
  await refresh();assert.equal(panel().props.error,undefined);assert.ok(find(panel(),n=>n.props?.text==='Synthetic recovered'));
+});
+
+const githubPayload = count => ({ status: 'ok', coverage: 'complete', scope: 'all', groups: [], windowHours: 24, commits: [], issues: [], openPulls: Array.from({ length: count }, (_, i) => ({ number: i + 1, title: `PR ${i + 1}`, url: `https://github.com/lucasfth/repo/pull/${i + 1}`, reviewers: ['lucasfth'] })) });
+
+test('GitHub browser-to-own-route HTTP failure is typed, safe and retains prior data', async t => {
+  let reply = { response: { ok: true, status: 200 }, body: githubPayload(3) };
+  const dash = dashboard({ fetchJsonWithRetry: async url => url === '/api/admin/github' ? reply : { response: { ok: false, status: 503 }, body: null } });
+  t.after(() => dash.app.unmount());
+  dash.app.render(); await settle();
+  const panel = () => find(dash.app.render(), node => node.props?.eyebrow === 'GitHub');
+  const refresh = async () => { await find(dash.app.render(), node => node.type === 'button' && node.props['data-primary'] !== undefined).props.onClick(); await settle(); };
+  // Establish the completed initial GitHub read so prior data exists to retain.
+  await refresh();
+  assert.match(panel().props.meta, /3 PRs/);
+  // The own route now returns HTTP 502: a typed, safe message with prior data kept.
+  reply = { response: { ok: false, status: 502 }, body: null };
+  await refresh();
+  const failed = panel();
+  assert.equal(failed.props.state, 'error');
+  assert.match(failed.props.error, /GitHub request failed/i);
+  assert.doesNotMatch(failed.props.error, /502|PRIVATE|token|Bearer|api\.github/i);
+  assert.match(failed.props.meta, /3 PRs/, 'prior payload is retained across an HTTP transport failure');
+});
+
+test('GitHub browser-to-own-route timeout is typed separately from network failure', async t => {
+  let reply = new DOMException('DO-NOT-ECHO', 'TimeoutError');
+  const dash = dashboard({ fetchJsonWithRetry: async url => { if (url === '/api/admin/github') { if (reply instanceof Error) throw reply; return reply; } return { response: { ok: false, status: 503 }, body: null }; } });
+  t.after(() => dash.app.unmount());
+  dash.app.render(); await settle();
+  const panel = () => find(dash.app.render(), node => node.props?.eyebrow === 'GitHub');
+  const refresh = async () => { await find(dash.app.render(), node => node.type === 'button' && node.props['data-primary'] !== undefined).props.onClick(); await settle(); };
+  await refresh();
+  const timedOut = panel();
+  assert.equal(timedOut.props.state, 'error');
+  assert.match(timedOut.props.error, /timed out/i);
+  assert.doesNotMatch(timedOut.props.error, /connection failed/i, 'timeout is not reported as a network failure');
+  assert.doesNotMatch(timedOut.props.error, /DO-NOT-ECHO/);
+  // A network failure is reported as a connection failure, not a timeout.
+  reply = new TypeError('DO-NOT-ECHO');
+  await refresh();
+  const networked = panel();
+  assert.match(networked.props.error, /connection failed/i);
+  assert.doesNotMatch(networked.props.error, /timed out/i, 'network failure is not reported as a timeout');
+  assert.doesNotMatch(networked.props.error, /DO-NOT-ECHO/);
+});
+
+test('GitHub browser-to-own-route network failure is typed and retains prior data', async t => {
+  let reply = { response: { ok: true, status: 200 }, body: githubPayload(2) };
+  const dash = dashboard({ fetchJsonWithRetry: async url => { if (url === '/api/admin/github') { if (reply instanceof Error) throw reply; return reply; } return { response: { ok: false, status: 503 }, body: null }; } });
+  t.after(() => dash.app.unmount());
+  dash.app.render(); await settle();
+  const panel = () => find(dash.app.render(), node => node.props?.eyebrow === 'GitHub');
+  const refresh = async () => { await find(dash.app.render(), node => node.type === 'button' && node.props['data-primary'] !== undefined).props.onClick(); await settle(); };
+  await refresh();
+  assert.match(panel().props.meta, /2 PRs/);
+  reply = new TypeError('DO-NOT-ECHO');
+  await refresh();
+  const networked = panel();
+  assert.equal(networked.props.state, 'error');
+  assert.match(networked.props.error, /connection failed/i);
+  assert.doesNotMatch(networked.props.error, /DO-NOT-ECHO/, 'network detail is not leaked');
+  assert.match(networked.props.meta, /2 PRs/, 'prior payload is retained across a network failure');
 });
 
 test('real weather panel retains model source timestamp, attribution, and suppresses expired advice',async t=>{

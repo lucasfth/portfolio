@@ -195,9 +195,9 @@ function Chip({ label, on }: { label: string; on: boolean }) {
 
 function Panel({
   eyebrow, title, meta, state, error, children, className = "", loading = false, ready,
-  loadingFields = ["Waiting for source data"],
+  keepChildren = false, loadingFields = ["Waiting for source data"],
 }: {
-  eyebrow: string; title?: string; meta?: string | null; state: ModuleState; error?: string | null; children: ReactNode; className?: string; loading?: boolean; ready: boolean; loadingFields?: string[];
+  eyebrow: string; title?: string; meta?: string | null; state: ModuleState; error?: string | null; children: ReactNode; className?: string; loading?: boolean; ready: boolean; keepChildren?: boolean; loadingFields?: string[];
 }) {
   const isLoading = loading || state === "loading";
   // PanelShell renders the id-bearing landmark element itself (the shared
@@ -213,7 +213,8 @@ function Panel({
   >
     {!ready && state === "loading" ? <div role="status" aria-label={`Loading ${eyebrow} data`} className="space-y-3 text-sm text-muted-foreground"><span className="sr-only">Loading {eyebrow} data</span>{loadingFields.map(text => <AdminField key={text} text={text} loading />)}</div>
       : !ready && state === "error" ? <p role="status" className="text-sm text-foreground">Unavailable: {error ?? "source error"}</p>
-      : <>{error && ready ? <p role="status" className="mb-4 border-l-2 border-amber-400 pl-3 text-sm text-foreground">Refresh unavailable ({error}); showing last available data.</p> : null}{isLoading && ready ? <p role="status" className="mb-4 text-xs text-muted-foreground">Updating; showing last available data.</p> : null}{children}</>}
+      : <>{error && ready ? <p role="status" className="mb-4 border-l-2 border-amber-400 pl-3 text-sm text-foreground">Refresh unavailable ({error}); showing last available data.</p> : null}{isLoading && ready ? <p role="status" className="mb-4 text-xs text-muted-foreground">Updating; showing last available data.</p> : null}</>}
+    {keepChildren || ready || state === "ok" ? <>{children}</> : null}
   </PanelShell>;
 }
 
@@ -492,7 +493,7 @@ export default function AdminDashboard() {
       requests.current.cancel(); financeSync.current?.abort(); financeSync.current = null;
       hydrated.current = false; refreshingId.current = null; setRefreshing(false); setSyncingFinance(false);
       setFinance(null); setFinanceError(null); setFinanceRefreshError(null);
-      setCron(null); setCronError(null); setReports(null); setReportsError(null);
+      setCron(null); setCronError(null); setReports(null); setReportsError(null); setMapHome(null);
       setWeather(null); setStocks(null); setGithub(null); setRadar(null);
       setWeatherRefreshError(null); setStocksRefreshError(null); setGithubRefreshError(null); setRadarRefreshError(null);
       setSelectedDetail(null); setDetailOpener(null); setLastSync(null);
@@ -960,7 +961,7 @@ export default function AdminDashboard() {
           loadingFields={["Loading parcels", `Waiting for the scan (${packagesCadence})`]}
           title="Your parcels"
           state={ps}
-          error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : undefined}
+          error={packagesStalled && packages ? "Package data is older than expected" : reportsError && packages ? "Package tracking is unavailable: the overnight reports could not be read." : reportsError ? "Package tracking could not be read." : undefined}
           meta={
             packages
               ? packagesMetaText(
@@ -971,14 +972,10 @@ export default function AdminDashboard() {
           }
           loading={refreshing && !packages && !reportsLoaded}
           ready={packages !== null}
+          keepChildren
         >
-          {packages ? (
-            <AdminPackages report={packages} home={mapHome} />
-          ) : (
-            <EmptyState>
-              {reportsError ? "Package tracking is unavailable: the overnight reports could not be read." : "Package tracking has not reported yet."}
-            </EmptyState>
-          )}
+          <AdminPackages key={session?.user.id} report={packages} home={mapHome} />
+          {!packages && ps === "ok" && <EmptyState>Package tracking has not reported yet.</EmptyState>}
         </Panel>
 
         </div>

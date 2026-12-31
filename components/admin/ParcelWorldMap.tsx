@@ -122,14 +122,27 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
   // settle later than the panel), re-centre exactly once. An unchanged
   // payload (same key) does not repeat.
   useEffect(() => {
-    if (!homePosition) return;
+    if (!homePosition) {
+      if (centredHome.current !== null) setView(DEFAULT_BOUNDS);
+      centredHome.current = null;
+      return;
+    }
     const key = `${homePosition.x},${homePosition.y}`;
     if (centredHome.current === key) return;
     centredHome.current = key;
     setView(neighbourhoodView(homePosition));
   }, [homePosition]);
 
-  const renderedWidth = () => svgRef.current?.getBoundingClientRect().width || DEFAULT_BOUNDS.width;
+  const [canvasWidth, setCanvasWidth] = useState(DEFAULT_BOUNDS.width);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setCanvasWidth(entry.contentRect.width);
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
 
   // Screen-constant marker geometry. DOT-ROADS-01 review: with
   // vectorEffect="non-scaling-stroke" the stroke-width attribute is
@@ -138,9 +151,9 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
   // at neighbourhood zoom. Strokes therefore use literal CSS pixel widths;
   // only circle radii keep the viewBox conversion (r is not
   // non-scaling-stroke affected).
-  const dotRadius = screenRadius(4, view, renderedWidth());
+  const dotRadius = screenRadius(4, view, canvasWidth);
   const dotStroke = 1;
-  const homeRadius = screenRadius(5, view, renderedWidth());
+  const homeRadius = screenRadius(5, view, canvasWidth);
   const homeStroke = 1.5;
   const landStroke = 0.5;
 
@@ -149,7 +162,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: renderedWidth() };
+    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: canvasWidth };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -199,7 +212,10 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
 
   const zoomedOut = isZoomedOut(view);
   const atDefault = isDefaultView(view);
-  const showStreets = overlayVisible(view);
+  // Avoid compressing the whole city into a bright spot at world scale.
+  const showStreets = CPH_BOUNDS && vw <= CPH_BOUNDS.width * 4 && overlayVisible(view);
+  const local = CPH_BOUNDS && vw <= CPH_BOUNDS.width;
+  const roads = local ? OSM_ROADS : OSM_ROADS.filter(road => ["primary", "trunk", "motorway"].includes(road.id));
   const label = homePosition
     ? `World map centred on the configured home neighbourhood, with ${dots.length} ${dots.length === 1 ? "location" : "locations"} from carrier scans`
     : `World map with ${dots.length} ${dots.length === 1 ? "location" : "locations"} from carrier scans`;
@@ -218,12 +234,18 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onKeyDown={onKeyDown}
-          className="mx-auto block h-44 w-auto max-w-full cursor-grab touch-none select-none"
+          className={`block h-auto w-full cursor-grab touch-none select-none rounded-lg active:cursor-grabbing ${showStreets ? "min-h-64 bg-muted" : "bg-map-water"}`}
         >
-          <path d={WORLD_LAND_PATH} fill="var(--color-muted)" stroke="var(--color-border)" strokeWidth={landStroke} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {/* The coarse world coastline cuts through local streets at neighbourhood scale. */}
+          {!showStreets && <path d={WORLD_LAND_PATH} fill="var(--color-muted)" stroke="var(--color-border)" strokeWidth={landStroke} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
           {showStreets ? (
             <g data-cph-streets="">
-              {OSM_ROADS.map((road) => (
+              {local && (
+                <path d={CPH_STREET_PATH} fill="none" stroke="var(--color-map-road-core)" strokeWidth={0.9} strokeOpacity={0.32} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-core="">
+                  <title>Copenhagen street centrelines (Copenhagen Open Data, CC BY)</title>
+                </path>
+              )}
+              {roads.map((road) => (
                 <path
                   key={road.id}
                   d={road.path}
@@ -239,9 +261,6 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
                   <title>{`OSM ${road.id} roads (© OpenStreetMap contributors, ODbL)`}</title>
                 </path>
               ))}
-              <path d={CPH_STREET_PATH} fill="none" stroke="var(--color-map-road-core)" strokeWidth={0.9} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-core="">
-                <title>Copenhagen street centrelines (Copenhagen Open Data, CC BY)</title>
-              </path>
             </g>
           ) : null}
           {dots.map((dot) => (
@@ -250,12 +269,12 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
             </circle>
           ))}
           {homePosition ? (
-            <circle cx={homePosition.x} cy={homePosition.y} r={homeRadius} fill="none" stroke="var(--color-accent)" strokeWidth={homeStroke} vectorEffect="non-scaling-stroke" data-parcel-home="">
+            <circle cx={homePosition.x} cy={homePosition.y} r={homeRadius} fill="none" style={{ filter: "drop-shadow(0 0 1px var(--color-background))" }} stroke="var(--color-accent)" strokeWidth={homeStroke} vectorEffect="non-scaling-stroke" data-parcel-home="">
               <title>Configured home</title>
             </circle>
           ) : null}
         </svg>
-        <div className="absolute right-0 top-0 flex gap-1">
+        <div className="absolute right-1 top-1 flex gap-1 [&>button]:min-h-10 [&>button]:min-w-10">
           <button type="button" onClick={() => zoomBy(MAP_ZOOM_STEP)} aria-label="Zoom in" className="rounded border border-border bg-background px-2 text-sm leading-6">
             +
           </button>
@@ -267,7 +286,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
           </button>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Map navigation">
+      <div className="flex flex-wrap gap-1 [&>button]:min-h-10 [&>button]:min-w-10" role="group" aria-label="Map navigation">
         {(
           [
             ["Up", "ArrowUp"],

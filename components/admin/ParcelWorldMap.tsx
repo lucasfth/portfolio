@@ -16,6 +16,8 @@
 // is contacted, so no viewport is revealed.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Flatbush from "flatbush";
+import { CPH_WATER, WATER_CREDIT } from "@/lib/admin/cph-water.mjs";
 import { WORLD_LAND_PATH } from "@/lib/admin/world-map-paths.mjs";
 import {
   CPH_MAP_VIEWBOX,
@@ -32,6 +34,7 @@ import {
 import { mapPoint } from "@/lib/admin/world-map.mjs";
 import {
   MAP_ZOOM_STEP,
+  WORLD_MAP_MIN_SPAN,
   DEFAULT_BOUNDS,
   homePoint,
   isDefaultView,
@@ -94,6 +97,44 @@ function overlayVisible(view: { x: number; y: number; width: number; height: num
   );
 }
 
+// Generated roads use absolute M and relative l. Index once, then send only
+// nearby subpaths to SVG (dashing the whole region stalls pointer events).
+function indexRoads(path: string) {
+  const segments = path.split("M").slice(1);
+  const tree = new Flatbush(segments.length);
+  for (const segment of segments) {
+    const [start, ...steps] = segment.split("l");
+    let [x, y] = start.split(" ").map(Number);
+    let left = x, right = x, top = y, bottom = y;
+    for (const step of steps) {
+      const [dx, dy] = step.split(" ").map(Number);
+      x += dx;
+      y += dy;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    tree.add(left, top, right, bottom);
+  }
+  tree.finish();
+  return { tree, segments };
+}
+const indexed = new Map<string, ReturnType<typeof indexRoads>>();
+function visibleRoads(path: string, view: typeof DEFAULT_BOUNDS) {
+  if (view.width >= 0.6) return path;
+  let lines = indexed.get(path);
+  if (!lines) {
+    lines = indexRoads(path);
+    indexed.set(path, lines);
+  }
+  const { x, y, width, height } = view;
+  // Allow for stroke caps and vertical space on the narrowest screens.
+  const { tree, segments } = lines;
+  return tree.search(x - width / 3, y - height, x + width * 4 / 3, y + 2 * height)
+    .map(i => "M" + segments[i]).join("");
+}
+
 // Dots are positioned from validated coordinates only. A non-finite point
 // would put "NaN" into the markup, so it is skipped rather than rendered.
 function placed(markers: WorldMapMarker[]) {
@@ -115,6 +156,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
   const centredHome = useRef<string | null>(homePosition ? `${homePosition.x},${homePosition.y}` : null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ pointerId: number; x: number; y: number; width: number } | null>(null);
+  const preview = useRef<typeof view | null>(null);
   const dots = placed(markers);
   const [vx, vy, vw, vh] = mapViewBox(view);
 
@@ -157,12 +199,35 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
   const homeStroke = 1.5;
   const landStroke = 0.5;
 
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    function wheel(event: WheelEvent) {
+      if (!svg || drag.current || event.metaKey || event.altKey || event.ctrlKey || !event.deltaY) return;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+      const factor = 2 ** Math.max(-1, Math.min(1, -event.deltaY * unit / 320));
+      const dx = (event.clientX - rect.left - rect.width / 2) / rect.width;
+      const dy = (event.clientY - rect.top - rect.height / 2) / rect.width;
+      setView(previous => zoomView(previous, factor, {
+        x: previous.x + previous.width * (0.5 + dx),
+        y: previous.y + previous.height / 2 + previous.width * dy,
+      }));
+    }
+    svg.addEventListener("wheel", wheel, { passive: false });
+    return () => svg.removeEventListener("wheel", wheel);
+  }, []);
+
   const zoomBy = useCallback((factor: number) => setView(previous => zoomView(previous, factor)), []);
   const panBy = useCallback((dx: number, dy: number) => setView(previous => panView(previous, dx, dy)), []);
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: canvasWidth };
+    if (drag.current || isZoomedOut(view)) return;
+    event.preventDefault?.();
+    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, width: event.currentTarget.getBoundingClientRect?.().width || canvasWidth };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -171,18 +236,32 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
     // The scale follows the current window, so the drag tracks the finger at
     // every zoom level.
     const delta = pixelToViewBox({ x: event.clientX - active.x, y: event.clientY - active.y }, view, active.width);
+    // Composite the overscanned street layer during a drag instead of
+    // repeatedly tessellating thousands of dotted paths. Rebase long drags.
+    const svg = svgRef.current;
+    if (svg?.parentElement && showStreets && Math.max(Math.abs(delta.x), Math.abs(delta.y)) < view.width / 4) {
+      preview.current = panView(view, -delta.x, -delta.y);
+      const scale = active.width / view.width;
+      svg.parentElement.style.transform = `translate3d(${(view.x - preview.current.x) * scale}px, ${(view.y - preview.current.y) * scale}px, 0)`;
+      return;
+    }
+    if (svg?.parentElement) svg.parentElement.style.transform = "";
+    preview.current = null;
     drag.current = { ...active, x: event.clientX, y: event.clientY };
-    // Dragging right moves the content right: the window moves left.
     panBy(-delta.x, -delta.y);
   };
   const onPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (drag.current?.pointerId === event.pointerId) drag.current = null;
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (svgRef.current?.parentElement) svgRef.current.parentElement.style.transform = "";
+    if (preview.current) setView(preview.current);
+    preview.current = null;
   };
 
   const onKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
     // Do not hijack site-level shortcuts: modifier combinations (Ctrl/Cmd/Alt)
     // belong to the dashboard, not the map.
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (drag.current || event.ctrlKey || event.metaKey || event.altKey) return;
     const step = keyboardPanStep(view);
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [-step.x, 0],
@@ -208,7 +287,12 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
     }
   };
 
-  const resetHome = () => setView(homePosition ? neighbourhoodView(homePosition) : DEFAULT_BOUNDS);
+  const resetHome = () => {
+    drag.current = null;
+    preview.current = null;
+    if (svgRef.current?.parentElement) svgRef.current.parentElement.style.transform = "";
+    setView(homePosition ? neighbourhoodView(homePosition) : DEFAULT_BOUNDS);
+  };
 
   const zoomedOut = isZoomedOut(view);
   const atDefault = isDefaultView(view);
@@ -222,7 +306,8 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
 
   return (
     <div className="space-y-1">
-      <div className="relative">
+      <div className={`relative overflow-hidden rounded-lg ${showStreets ? "bg-muted" : "bg-map-water"}`}>
+        <div style={showStreets ? { willChange: "transform", clipPath: "inset(-50% -25%)" } : undefined}>
         <svg
           ref={svgRef}
           viewBox={`${vx} ${vy} ${vw} ${vh}`}
@@ -233,22 +318,24 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onLostPointerCapture={onPointerUp}
           onKeyDown={onKeyDown}
-          className={`block h-auto w-full cursor-grab touch-none select-none rounded-lg active:cursor-grabbing ${showStreets ? "min-h-64 bg-muted" : "bg-map-water"}`}
+          className={`block h-auto w-full cursor-grab touch-none select-none rounded-lg active:cursor-grabbing min-h-64 pointer-events-auto ${showStreets ? "overflow-visible bg-muted" : "bg-map-water"}`}
         >
           {/* The coarse world coastline cuts through local streets at neighbourhood scale. */}
           {!showStreets && <path d={WORLD_LAND_PATH} fill="var(--color-muted)" stroke="var(--color-border)" strokeWidth={landStroke} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
           {showStreets ? (
-            <g data-cph-streets="">
+            <g data-cph-streets="" pointerEvents="none">
+              <path d={CPH_WATER} fill="var(--color-map-water)" fillRule="evenodd" data-cph-water="" />
               {local && (
-                <path d={CPH_STREET_PATH} fill="none" stroke="var(--color-map-road-core)" strokeWidth={0.9} strokeOpacity={0.32} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-core="">
+                <path d={visibleRoads(CPH_STREET_PATH, view)} fill="none" stroke="var(--color-map-road-core)" strokeWidth={0.9} strokeOpacity={0.32} strokeLinejoin="round" vectorEffect="non-scaling-stroke" data-cph-core="">
                   <title>Copenhagen street centrelines (Copenhagen Open Data, CC BY)</title>
                 </path>
               )}
               {roads.map((road) => (
                 <path
                   key={road.id}
-                  d={road.path}
+                  d={visibleRoads(road.path, view)}
                   fill="none"
                   stroke={road.shade}
                   strokeWidth={road.width}
@@ -274,8 +361,9 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
             </circle>
           ) : null}
         </svg>
+        </div>
         <div className="absolute right-1 top-1 flex gap-1 [&>button]:min-h-10 [&>button]:min-w-10">
-          <button type="button" onClick={() => zoomBy(MAP_ZOOM_STEP)} aria-label="Zoom in" className="rounded border border-border bg-background px-2 text-sm leading-6">
+          <button type="button" onClick={() => zoomBy(MAP_ZOOM_STEP)} disabled={view.height <= WORLD_MAP_MIN_SPAN} aria-label="Zoom in" className="rounded border border-border bg-background px-2 text-sm leading-6 disabled:opacity-50">
             +
           </button>
           <button type="button" onClick={() => zoomBy(1 / MAP_ZOOM_STEP)} disabled={zoomedOut} aria-label="Zoom out" className="rounded border border-border bg-background px-2 text-sm leading-6 disabled:opacity-50">
@@ -298,6 +386,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
           <button
             key={key}
             type="button"
+            disabled={zoomedOut}
             aria-label={`Pan ${name.toLowerCase()}`}
             onClick={() => {
               const step = keyboardPanStep(view);
@@ -312,7 +401,7 @@ export default function ParcelWorldMap({ markers, home }: { markers: WorldMapMar
       </div>
       <p className="text-[10px] text-muted-foreground">
         {showStreets
-          ? "Road detail: OpenStreetMap contributors (ODbL) for Greater Copenhagen including the northern suburbs; Copenhagen Open Data (CC BY) for the municipal core. "
+          ? "Road detail: OpenStreetMap contributors (ODbL) for Greater Copenhagen including the northern suburbs; Copenhagen Open Data (CC BY) for the municipal core. " + WATER_CREDIT
           : ""}
         {!homePosition && !atDefault
           ? "Full world view. No home is configured; the Home button returns to this view."

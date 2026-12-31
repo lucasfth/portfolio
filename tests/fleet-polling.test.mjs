@@ -527,6 +527,25 @@ test('read-only scheduler survives report updates, skips hidden/overlapping read
   for (const read of pending) read.resolve({response:{ok:false,status:503},body:null}); await settle();
 });
 
+test('Packages exposes the map before reports and forgets Home on operator change', async t => {
+  environment(t);
+  const home = { lat: 0, lon: 0 };
+  const dash = dashboard({ fetchJsonWithRetry: async url => url === '/api/admin/map'
+    ? { response: { ok: true }, body: { status: 'ok', home } }
+    : { response: { ok: false }, body: null } });
+  t.after(() => dash.app.unmount());
+  const packages = () => {
+    const panel = find(dash.app.render(), n => n.props?.eyebrow === 'Packages');
+    return find(panel.type(panel.props), n => n.props && 'report' in n.props && 'home' in n.props);
+  };
+  dash.app.render(); await settle();
+  assert.ok(packages(), 'map mounted during loading');
+  await settle();
+  assert.deepEqual(packages().props.home, home);
+  dash.auth('OTHER', 'operator-b');
+  assert.equal(packages().props.home, null);
+});
+
 test('token rotation cancels old reads, immediately uses new token and rejects late old data', async t => {
   const env = environment(t), reads = [];
   const dash = dashboard({fetchJsonWithRetry: (url, options) => new Promise(resolve => reads.push({url, options, resolve}))});

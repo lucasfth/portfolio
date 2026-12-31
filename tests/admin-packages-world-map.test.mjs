@@ -340,6 +340,14 @@ function loadAdminPackages() {
 const renderPackages = (report) =>
   parseHTML(renderToStaticMarkup(React.createElement(loadAdminPackages(), { report }))).document;
 
+test("map and credits do not depend on a successful parcel scan", () => {
+  const doc = renderPackages(null);
+  assert.ok(doc.querySelector('svg[role="img"]'), 'missing map while waiting for reports');
+  assert.ok(doc.documentElement.textContent.includes(worldMapAttribution));
+  assert.doesNotMatch(doc.documentElement.textContent, /No parcels right now/);
+  assert.equal(doc.querySelectorAll('circle').length, 0);
+});
+
 test("rendered AdminPackages shows the map with dots at projected positions when coordinates exist", () => {
   const report = latestPackages([
     synthRow([

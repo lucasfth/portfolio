@@ -17,6 +17,8 @@
 // Exit code 0 only when every check passes.
 
 import { build } from "esbuild";
+import postcss from "postcss";
+import tailwind from "@tailwindcss/postcss";
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -24,8 +26,8 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const OUT = join(ROOT, "node_modules", ".cache", "parcel-world-map", "render-proof");
-const ENTRY = join(ROOT, "node_modules", ".cache", "parcel-world-map", "map-entry.tsx");
+const OUT = join(ROOT, ".next", "parcel-map-proof");
+const ENTRY = join(OUT, "map-entry.tsx");
 const BUNDLE = join(OUT, "map-bundle.js");
 
 // Public fixtures only.
@@ -64,7 +66,8 @@ async function main() {
     logLevel: "silent",
   });
 
-  const css = readFileSync(join(ROOT, "app", "globals.css"), "utf8");
+  const from = join(ROOT, "app", "globals.css");
+  const { css } = await postcss([tailwind()]).process(readFileSync(from, "utf8"), { from });
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -87,8 +90,8 @@ async function main() {
     catch (error) { results.push({ name, ok: false, error: String(error.message ?? error) }); }
   };
 
-  for (const [label, width, height] of [["desktop", 840, 900], ["narrow", 390, 844]]) {
-    const page = await browser.newPage({ viewport: { width, height } });
+  for (const [label, width, height] of [["desktop", 840, 900], ["narrow", 390, 844], ["compact", 320, 700]]) {
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: label === "narrow" ? "light" : "dark" });
     await page.goto(`file://${join(OUT, "index.html")}`, { waitUntil: "load" });
     await page.waitForSelector("svg");
     await page.waitForTimeout(300);
@@ -113,6 +116,7 @@ async function main() {
       }));
       return {
         viewBox: svg.getAttribute("viewBox"),
+        width: svg.getBoundingClientRect().width,
         streetCount: layers.length,
         layers,
         dots,
@@ -154,7 +158,8 @@ async function main() {
 
     await page.screenshot({ path: join(OUT, `map-${label}.png`) });
 
-    if (label === "desktop") {
+    check(`${label}: map fills its panel`, () => assert.ok(geometry.width >= width - 2, `map only ${geometry.width}px across`));
+    {
       // Interaction proof on the real component: zoom in, pan right, reset.
       const before = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
       await page.click('button[aria-label="Zoom in"]');
@@ -169,8 +174,18 @@ async function main() {
       await page.waitForTimeout(150);
       const reset = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
       assert.equal(reset, before, "home reset restores the initial view");
-      results.push({ name: "interaction: zoom/pan/reset", ok: true });
-      await page.screenshot({ path: join(OUT, "map-desktop-reset.png") });
+      results.push({ name: `${label}: zoom/pan/reset`, ok: true });
+      await page.screenshot({ path: join(OUT, `map-${label}-reset.png`) });
+      const out = page.getByRole("button", { name: "Zoom out" });
+      for (let i = 0; i < 16 && await out.isEnabled(); i++) await out.click();
+      assert.ok(await out.isDisabled());
+      const roads = await page.locator("[data-osm-road]").count();
+      check(`${label}: overview hides streets`, () => assert.equal(roads, 0));
+      await page.screenshot({ path: join(OUT, `map-${label}-world.png`) });
+      await page.reload();
+      await page.waitForSelector("[data-parcel-home]");
+      assert.equal(await page.locator("svg").getAttribute("viewBox"), before);
+      results.push({ name: `${label}: reload`, ok: true });
     }
     await page.close();
   }

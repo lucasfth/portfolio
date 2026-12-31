@@ -84,6 +84,14 @@ async function main() {
   writeFileSync(join(OUT, "index.html"), html);
 
   const browser = await chromium.launch();
+  try {
+    await verify(browser);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function verify(browser) {
   const results = [];
   const check = (name, fn) => {
     try { fn(); results.push({ name, ok: true }); }
@@ -162,6 +170,54 @@ async function main() {
     {
       // Interaction proof on the real component: zoom in, pan right, reset.
       const before = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
+      const svg = page.locator("svg");
+      const box = await svg.boundingBox();
+      const readView = () => svg.evaluate(el => [el.viewBox.baseVal.x, el.viewBox.baseVal.y, el.viewBox.baseVal.width, el.viewBox.baseVal.height]);
+      assert.equal(await svg.locator("[data-cph-water]").count(), 1);
+      const initial = await readView();
+      const x = Math.floor(box.x + box.width * 0.3);
+      const y = Math.floor(box.y + box.height * 0.6);
+      const underCursor = () => svg.evaluate((el, [x, y]) => {
+        const p = new DOMPoint(x, y).matrixTransform(el.getScreenCTM().inverse());
+        return [p.x, p.y];
+      }, [x, y]);
+      await page.mouse.move(x, y);
+      const point = await underCursor();
+      await page.mouse.wheel(0, -100);
+      await page.waitForTimeout(300);
+      const closer = await readView();
+      assert.ok(closer[2] < initial[2], "wheel zooms in");
+      const anchored = await underCursor();
+      assert.ok(point.every((n, i) => Math.abs(n - anchored[i]) < closer[2] / width));
+      results.push({ name: `${label}: wheel zoom anchored at cursor`, ok: true });
+      await page.mouse.down();
+      await page.mouse.move(x + 45, y - 25, { steps: 5 });
+      assert.deepEqual(await readView(), closer, "short drags composite without redrawing the map");
+      assert.notEqual(await svg.evaluate(el => el.parentElement.style.transform), "");
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      const moved = await readView();
+      const scale = width / moved[2];
+      assert.ok(Math.abs((closer[0] - moved[0]) * scale - 45) < 1);
+      assert.ok(Math.abs((moved[1] - closer[1]) * scale - 25) < 1);
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(100);
+      assert.deepEqual(await readView(), moved);
+      results.push({ name: `${label}: mouse drag and release`, ok: true });
+      const plus = page.getByRole("button", { name: "Zoom in" });
+      for (let i = 0; i < 10 && await plus.isEnabled(); i++) await plus.click();
+      assert.ok(await plus.isDisabled());
+      assert.equal((await svg.boundingBox()).height, box.height);
+      const limit = await readView();
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, -500);
+      await page.waitForTimeout(150);
+      assert.deepEqual(await readView(), limit);
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(300);
+      assert.ok((await readView())[2] > limit[2]);
+      results.push({ name: `${label}: stable zoom limit and reverse wheel`, ok: true });
+      await page.click('button[aria-label="Reset to home"]');
       await page.click('button[aria-label="Zoom in"]');
       await page.waitForTimeout(150);
       const zoomed = await page.evaluate(() => document.querySelector("svg").getAttribute("viewBox"));
@@ -177,8 +233,22 @@ async function main() {
       results.push({ name: `${label}: zoom/pan/reset`, ok: true });
       await page.screenshot({ path: join(OUT, `map-${label}-reset.png`) });
       const out = page.getByRole("button", { name: "Zoom out" });
-      for (let i = 0; i < 16 && await out.isEnabled(); i++) await out.click();
+      for (let i = 0; i < 16 && await out.isEnabled(); i++) {
+        await out.click();
+        if (i === 2) {
+          assert.equal(await svg.locator("[data-osm-road]").count(), 3);
+          assert.equal(await svg.locator("[data-cph-water]").count(), 1);
+          await page.screenshot({ path: join(OUT, `map-${label}-region.png`) });
+        }
+      }
       assert.ok(await out.isDisabled());
+      assert.equal((await svg.boundingBox()).height, box.height);
+      assert.ok(await page.getByLabel("Pan right").isDisabled());
+      const world = await readView();
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, 500);
+      await page.waitForTimeout(150);
+      assert.deepEqual(await readView(), world);
       const roads = await page.locator("[data-osm-road]").count();
       check(`${label}: overview hides streets`, () => assert.equal(roads, 0));
       await page.screenshot({ path: join(OUT, `map-${label}-world.png`) });
@@ -190,7 +260,6 @@ async function main() {
     await page.close();
   }
 
-  await browser.close();
   const failed = results.filter((r) => !r.ok);
   const report = { generatedAt: new Date().toISOString(), results, failed: failed.length };
   writeFileSync(join(OUT, "report.json"), JSON.stringify(report, null, 2));

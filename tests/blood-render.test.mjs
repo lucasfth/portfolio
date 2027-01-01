@@ -18,6 +18,10 @@ import { execFileSync } from "node:child_process";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, "..");
 const distDir = join(repoRoot, "blood", "dist");
+const blogSlugs = readdirSync(join(repoRoot, "public", "content", "blog"), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+  .map((entry) => entry.name.slice(0, -3))
+  .sort();
 
 // Helper to count files recursively
 function countFiles(dir) {
@@ -86,7 +90,6 @@ test("setup: build blood site", { timeout: 180000 }, () => {
     ["/privacy", "0.8", "monthly"],
     ["/projects", "0.8", "monthly"]
   ];
-  const blog_slugs = ["downsize-images", "first-post", "i-became-a-data-hoarder", "i-moved-my-agent-off-the-phone", "injection-refusals", "muninn-checkable-memory", "nokia-klaus-voice-terminal", "old-ipad-health-data", "self-hosted-ai-agents", "shell-discovery", "slower-then-faster", "the-code-they-write", "why-i-built-company-brain-mcp", "yubikey-bitcoin"];
   const project_slugs = ["bachelor", "dhi", "fafnir", "judge-it", "msc-thesis", "nocturne", "repolicense"];
   const gallery_ids = ["nature", "snow", "uni", "urban"];
   const urls = [];
@@ -94,7 +97,7 @@ test("setup: build blood site", { timeout: 180000 }, () => {
     const url = path === "/" ? site_url : site_url + path;
     urls.push(`  <url>\n    <loc>${url}</loc>\n    <changefreq>${freq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`);
   }
-  for (const slug of blog_slugs) {
+  for (const slug of blogSlugs) {
     urls.push(`  <url>\n    <loc>${site_url}/blog/${slug}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`);
   }
   for (const slug of project_slugs) {
@@ -118,13 +121,13 @@ test("blood build generates all expected pages with correct routes", () => {
   // Check blog index
   assert.ok(existsSync(join(distDir, "blog", "index.html")), "Blog index should exist");
 
-  // Check 14 blog post detail pages
+  // Every source post must render at its own route.
   const blogDir = join(distDir, "blog");
   const blogPosts = readdirSync(blogDir).filter((f) => {
     const full = join(blogDir, f);
     return statSync(full).isDirectory() && existsSync(join(full, "index.html"));
   });
-  assert.equal(blogPosts.length, 14, "Should have 14 blog post folders with index.html");
+  assert.deepEqual(blogPosts.sort(), blogSlugs, "Should render exactly the source blog posts");
 
   // Check projects index
   assert.ok(existsSync(join(distDir, "projects", "index.html")), "Projects index should exist");
@@ -322,9 +325,11 @@ test("layout invariants: sitemap.xml exists and has correct structure", () => {
   assert.ok(sitemap.includes("https://www.lucashanson.dk/aperture</loc>"), "Should have aperture URL");
   assert.ok(sitemap.includes("https://www.lucashanson.dk/about</loc>"), "Should have about URL");
 
-  // Count URLs (should be 33: 8 static + 14 blog + 7 projects + 4 galleries)
+  for (const slug of blogSlugs) {
+    assert.ok(sitemap.includes(`https://www.lucashanson.dk/blog/${slug}</loc>`), `Missing sitemap URL for ${slug}`);
+  }
   const urlCount = (sitemap.match(/<url>/g) || []).length;
-  assert.equal(urlCount, 33, "Should have 33 URLs in sitemap");
+  assert.equal(urlCount, 8 + blogSlugs.length + 7 + 4, "Should list static, blog, project, and gallery URLs");
 });
 
 test("home page has correct Field Notes markup", () => {
@@ -401,10 +406,13 @@ test("blog index page has correct structure and all posts", () => {
   // Check heading
   assert.ok(html.includes('<h1 class="fn-section-title">Blog</h1>'), "Should have Blog heading");
 
-  // Check that all 14 posts are listed
+  // Check that all source posts are listed.
   const postRows = html.match(/class="fn-post-row"/g);
   assert.ok(postRows, "Should have post rows");
-  assert.equal(postRows.length, 14, "Should have 14 post rows");
+  assert.equal(postRows.length, blogSlugs.length, "Should have one row per source blog post");
+  for (const slug of blogSlugs) {
+    assert.ok(html.includes(`href="/blog/${slug}"`), `Missing blog index link for ${slug}`);
+  }
 
   // Check for specific posts
   assert.ok(html.includes("My first blog post"), "Should include first post");
